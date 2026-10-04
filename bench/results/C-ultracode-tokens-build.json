@@ -1,0 +1,66 @@
+{
+  "phase": "build",
+  "arm": "C-ultracode",
+  "transcriptDirs": [
+    "C:\\Users\\Nero\\.claude\\projects\\C--Users-Nero-Desktop-bench-arms-C-ultracode",
+    "C:\\Users\\Nero\\.claude\\projects\\C--Users-Nero-Desktop-bench-arms-C-ultracode--claude-worktrees-ultracode-game-implementation-da6c39"
+  ],
+  "window": {
+    "since": "2026-09-30T12:10:32.463Z",
+    "until": "2026-09-30T14:10:29.863Z"
+  },
+  "sessions": 1,
+  "total": {
+    "input": 428,
+    "cacheWrite": 2145693,
+    "cacheRead": 24604795,
+    "output": 173683,
+    "calls": 215,
+    "raw": 26924599,
+    "weighted": 6011439
+  },
+  "main": {
+    "input": 90,
+    "cacheWrite": 299254,
+    "cacheRead": 8014322,
+    "output": 72677,
+    "calls": 46,
+    "raw": 8386343,
+    "weighted": 1538975
+  },
+  "subagents": {
+    "input": 338,
+    "cacheWrite": 1846439,
+    "cacheRead": 16590473,
+    "output": 101006,
+    "calls": 169,
+    "raw": 18538256,
+    "weighted": 4472464
+  },
+  "byRole": {
+    "workflow-subagent": {
+      "input": 338,
+      "cacheWrite": 1846439,
+      "cacheRead": 16590473,
+      "output": 101006,
+      "calls": 169,
+      "agents": 20,
+      "raw": 18538256,
+      "weighted": 4472464
+    }
+  },
+  "agentStartup": {
+    "workflow-subagent": {
+      "agents": 20,
+      "median": 49573,
+      "max": 86603
+    }
+  },
+  "time": {
+    "first": "2026-09-30T12:10:32.463Z",
+    "last": "2026-09-30T14:10:29.863Z",
+    "spanMinutes": 119.96,
+    "mainSessionActiveMinutes": 14.24,
+    "activeMinutes": 24.6
+  }
+}

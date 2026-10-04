@@ -1,0 +1,50 @@
+I've written the full plan for `run-001` and it passes validation. Nothing is committed yet.
+
+**This project is small enough that one session would probably be cheaper.** I estimate about 1,900 lines of source code. Validate's only warning is the same point: a 1,700-line benchmark cost about twice as much through the pipeline as in one session. The plan is complete if you still want parallel agents and reviewers.
+
+## Tasks
+
+| id | Owned folder | Systems / glue modules | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `shared` | `src/shared/` (+ `tests/support/`) | data (gameplay, texts, visuals, controls, ids), clock, rng, geometry, spatial-hash, repeat-hits, types | — | 8 |
+| `sim` | `src/sim/` | player, enemies, spawner, gems, progression, inventory, stats, levelup, ember-whip, spark-wand, orbiting-embers, ash-aura | shared | 18 |
+| `view` | `src/view/` | viewport, world-renderer, ui-renderer, keyboard, frame-loop | shared | 10 |
+| integration | `src/game/`, `src/testing/`, `src/main.js`, `index.html`, `scripts/`, `package.json` | session, world, step, flow, combat, loadout, snapshot, debug, view_frame, pointer, `harness.js`, entry point, static server | all | 16 seam checks |
+
+**Waves:** first `shared` alone, then `sim` and `view` in parallel, then integration. With only two building tasks, the glue sits in the integration stage, one file per function.
+
+**Sizing:** 1,900 estimated lines over 2 tasks, which is inside the recommended range of 1–2 (about 950 lines per task).
+
+**Architecture:** 24 systems, counting the 7 in the shared layer. Validate counts all the glue as 1 glue module (the integration stage), and glue is 29% of the estimate.
+
+## Gaps I decided myself (things you'd notice first come first)
+
+1. **First weapon attacks:** the whip and the wand attack only after one full cooldown, so the first whip swing comes at 1.2 s. The embers and the aura hit on contact straight away.
+2. **Several level-ups in a row:** the game stays on the level-up screen and offers new options without letting any game time pass between choices.
+3. **Restarts:** Enter on the title, defeat or victory screen always builds a fresh game. In the test harness every new game reuses the same seed.
+4. **Which steps advance time:** a step advances time only if it starts in "playing" and is still "playing" after that step's key presses. So the step that starts a game, unpauses or picks an upgrade doesn't advance time.
+5. **Ash aura timing:** each enemy has its own repeat-hit timer (interval × cooldown multiplier). An enemy entering the aura is hit at once.
+6. **Whip hits:** the front and back slashes count as one attack, so an enemy is hit at most once per swing. Slashes stay where they were swung.
+7. **Knockback:** a new hit replaces the old knockback instead of adding to it. The push comes from the player's centre, or from the projectile for the wand.
+8. **Collisions and ranges:** hits need a real overlap (distance < r1 + r2). Pickup radius and wand range include the edge (≤).
+9. **`setTime`:** elite times strictly before the new time are skipped. The next batch comes one interval after the new time. Turning spawning off doesn't pause the schedule.
+10. **Removing an ember heart:** if max hp goes down, current hp is clamped to the new maximum.
+11. **Lag:** if a frame owes more than 5 steps, the extra time is dropped.
+12. **Texts the spec doesn't give:** title control lines, weapon and passive descriptions, result-screen stat labels and the heal card's description are my wording.
+13. **Colours the spec only names:** hp bar background `#3c3c3c` and fill `#e53935`, xp bar `#4a86e8`, pause mask 50%, result-screen mask 60%, card colours, fonts.
+14. **Health bar position:** its top edge is 8 px below the bottom of the player circle.
+15. **Contact damage:** enemies touching the player deal damage in id order; after the first hit, invulnerability blocks the rest.
+16. **Timing method:** all timers count whole 1/60 s steps instead of adding up fractions. For example, with Zeal 5 the whip's cooldown is 1.2 × 0.6 = 0.72 s, which becomes 43 steps.
+
+## Cost
+
+| Command | Role | Count | Model | Effort |
+| --- | --- | --- | --- | --- |
+| `/module-pipeline:run` | module implementer | 3 | sonnet | high |
+| | module reviewer | 3 | opus | high |
+| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |
+| | system reviewer | 1 | opus | high |
+
+The preset is `balanced`, for 8 agents in total, and rework rounds would add more. Every implementer and reviewer is a full agent session. I can lower any role (for example `effort.module_reviewer: medium`), switch to the `economy` or `quality` preset, or set the effort of a single task.
+
+Shall I commit the planning output? That switches the project to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest there. After that, the next step is `/module-pipeline:run`.

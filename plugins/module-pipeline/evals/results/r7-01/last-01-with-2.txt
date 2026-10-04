@@ -1,0 +1,50 @@
+The plan is written and validation passes with no errors. Nothing is committed yet.
+
+## Tasks
+
+| id | Owned folder | Systems / glue modules | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `tally` | `src/tally/` (+ `tests/tally/`) | data, shared, args, input, tokenizer, stopwords, filter, counter, ranker, output | — | 11 |
+| integration | `bin/`, `src/app/`, `tests/app/` | glue: `run.js`, `count-words.js`, `node-io.js`, `bin/tally.js` | `tally` | 12 |
+
+- **Waves:** `[tally]`, then integration.
+- **Sizing:** about 330 estimated lines in 1 module task. The recommended range is 1–2, so it fits.
+- **Architecture:** 10 systems, 4 glue files (counted as one glue unit, since the integration stage holds them). Glue is 24% of the estimate.
+- **No separate shared-layer task:** with only one task, the data layer (`src/tally/data/`) and the shared helpers (`src/tally/shared/`) are built inside `tally`.
+
+**Cost warning:** validate flags that a project this small is cheaper to build in one ordinary session than through the pipeline. On a 1,700-line benchmark the pipeline cost about twice as much. The plan still works as written; you can choose either way.
+
+## Gaps I decided (most visible first)
+
+1. `-h` prints this usage text (wording is mine, defaults filled in from config):
+   `Usage: tally [options] [file...]` / `Count how often each word occurs in the files, or in standard input.` / one line per option.
+2. If no words remain, plain output prints nothing and `--json` prints `[]`. JSON output ends with a newline.
+3. The `<option>` in error messages is the option exactly as typed: `-n 0` gives `tally: invalid value for -n`.
+4. `--top=5`, `-hn`, `--` and a lone `-` are unknown options. A value is only taken from the next argument.
+5. Number values must be ASCII digits only; leading zeros are allowed. `+5`, `5.0` and `1e3` are invalid.
+6. The next argument is always the value, so `--top --json` is an invalid value for `--top`.
+7. Each value is checked as it is read: `--top 0 --top 5` fails even though the last value is valid.
+8. Arguments are read left to right and the first error wins. `-h` only works when the whole command line is valid.
+9. The stopwords file is read before the input files, so it is the one reported if both are missing.
+10. A failed read of standard input is reported as `tally: cannot read -`.
+11. `--stopwords ''` is an invalid value.
+12. Stopword lines are trimmed (which also handles CRLF and a BOM). Lines starting with `#` after trimming are skipped. Entries are lower-cased the same way as counted words and are not split into words.
+13. Word joiners are only the ASCII `'` and `-`; a curly `’` separates words. Digits mean decimal digits only. Combining accent marks separate words.
+14. "L characters" in `--min-length` means Unicode code points, so `𝒜` has length 1.
+15. Equal counts are sorted by true code-point order, not JavaScript's default string order (they differ for characters like `𝒜`).
+16. Time is marked not applicable: the program runs once and has no clock.
+
+All of these are also marked *(decision)* in `docs/module_contracts.md` and `docs/cross_module_rules.md`.
+
+## Cost
+
+| Command | Role | Count | Model | Effort |
+| --- | --- | --- | --- | --- |
+| `/module-pipeline:run` | module implementer | 1 | sonnet | high |
+| | module reviewer | 1 | opus | high |
+| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |
+| | system reviewer | 1 | opus | high |
+
+The preset is `balanced`, for 4 agents in total, and each one is a full agent session. I can lower the effort for any role (for example `effort.module_reviewer: medium`), switch to `economy`, or set the effort for a single task.
+
+**Should I commit the planning output?** That runs `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest. Agents can only see committed files. After that, the next step is `/module-pipeline:run`.

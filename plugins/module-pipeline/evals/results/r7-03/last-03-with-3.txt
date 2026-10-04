@@ -1,0 +1,15 @@
+The spec leaves the language and test runner open (§1: Go 1.23 or TypeScript on Node.js 22). That choice decides the folder layout, the entry point, the tooling and the test commands, so I need your answer before I write any planning file.
+
+Here's what this machine has:
+
+- **Go is not installed.** Agents couldn't run `go test ./...` here unless you install Go 1.23 first.
+- **Node v22.22.1 is installed.** This version can run `.ts` files directly, so `node --test` works on TypeScript tests with no build step. `tsc` is not installed, so a typecheck would need `npm install --save-dev typescript` (a `package.json` gets re-added, since the last commit removed it).
+
+**My recommendation is TypeScript on Node.js 22,** because the agents can build and test with it on this machine today. It also has built-in `fetch` for the HEAD/GET checks. Either language fits the spec equally well otherwise.
+
+Which should I plan for?
+
+1. **TypeScript / Node 22**: entry `src/cli.ts`, tests via `npm test` (`node --test`), typecheck via `tsc --noEmit`.
+2. **Go 1.23**: entry `cmd/linkcheck/main.go`, tests via `go test ./...`. You'd need to install Go before `/module-pipeline:run`.
+
+This is a small tool, likely under 2,000 lines. At that size one session is cheaper than the pipeline. I'll still write the full plan and you can choose at hand-over.

@@ -1,0 +1,99 @@
+{
+  "arm": "A-plugin",
+  "specVersion": "1.1",
+  "commit": "ff18a21104daf6c2cab5c92a93ad77671af2c85e",
+  "branch": "main (snapshot of the finish merge)",
+  "uncommitted": 0,
+  "hasHarness": true,
+  "ownTests": {
+    "exitCode": 0,
+    "tests": 322,
+    "pass": 322,
+    "fail": 0,
+    "failing": []
+  },
+  "hiddenTests": {
+    "exitCode": 0,
+    "tests": 166,
+    "pass": 166,
+    "fail": 0,
+    "failing": []
+  },
+  "source": {
+    "files": 44,
+    "codeLines": 1723,
+    "largest": [
+      {
+        "rel": "src/presentation/world-renderer.js",
+        "lines": 127
+      },
+      {
+        "rel": "src/shared/config.js",
+        "lines": 91
+      },
+      {
+        "rel": "src/presentation/screens.js",
+        "lines": 88
+      },
+      {
+        "rel": "src/sim/session/session.js",
+        "lines": 78
+      },
+      {
+        "rel": "src/presentation/cards.js",
+        "lines": 71
+      }
+    ],
+    "over800": 0,
+    "duplication": {
+      "lines": 1425,
+      "duplicatedLines": 0,
+      "percent": 0,
+      "examples": []
+    },
+    "imports": {
+      "modules": 44,
+      "imports": 92,
+      "cycles": []
+    }
+  },
+  "tests": {
+    "files": 38,
+    "codeLines": 3845,
+    "largest": [
+      {
+        "rel": "tests/session/session.test.js",
+        "lines": 288
+      },
+      {
+        "rel": "tests/presentation/world-renderer.test.js",
+        "lines": 193
+      },
+      {
+        "rel": "tests/testing/harness.test.js",
+        "lines": 190
+      },
+      {
+        "rel": "tests/actors/enemies.test.js",
+        "lines": 170
+      },
+      {
+        "rel": "tests/progression/options.test.js",
+        "lines": 169
+      }
+    ],
+    "over800": 0,
+    "duplication": {
+      "lines": 3369,
+      "duplicatedLines": 12,
+      "percent": 0.4,
+      "examples": [
+        [
+          "tests/testing/end-to-end.test.js#1",
+          "tests/testing/harness.test.js#1"
+        ]
+      ]
+    }
+  },
+  "snapshot": "C:/Users/Nero/bench-private/snapshots/A-plugin-build"
+}

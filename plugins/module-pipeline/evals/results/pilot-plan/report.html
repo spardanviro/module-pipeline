@@ -1,0 +1,1459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval report — module-pipeline v0.9.2</title>
+</head>
+<body>
+<style>
+:root{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}}
+:root[data-theme="dark"]{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}
+:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:880px;margin:0 auto;padding:40px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+header h1{margin:2px 0 0;font-size:24px;font-weight:600;line-height:1.25;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--ink-2);font-size:13px}
+.meta .num{font-variant-numeric:tabular-nums lining-nums}
+.banner{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--hairline);background:var(--surface);font-size:13px}
+.banner .chip-warn{color:var(--warning);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:4px}
+.tile .label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.tile .value{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
+.tile.hero .value{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:48px}
+.tile .sub{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tile .value.delta-pos{color:var(--delta-good)}
+.tile .value.delta-neg{color:var(--critical)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hairline);border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar button:hover{color:var(--ink)}
+.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.case{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:10px}
+.case-regressed{border-left:3px solid var(--critical)}
+.verdict{margin:6px 0 0;font-size:15px}
+.verdict .delta{font-size:15px}
+.flag{font-size:11px;font-weight:600;color:var(--warning);white-space:nowrap}
+.star{color:var(--warning);font-size:.45em;vertical-align:super;line-height:0;cursor:help}
+.legend summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.legend-list{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--ink-2)}
+.case-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.case-head h2{margin:0;font-size:16px;font-weight:600}
+.case-head .spacer{flex:1}
+.case-score{font-size:15px;font-weight:600}
+.mono{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.muted{color:var(--ink-3);font-size:12px}
+.meter{display:inline-block;position:relative;width:120px;height:6px;border-radius:4px;background:var(--grid);
+  vertical-align:middle}
+.meter>span{display:block;height:100%;border-radius:4px;max-width:100%}
+.meter .tick{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink-3);border-radius:1px}
+.m-accent>span{background:var(--accent)}
+.m-base>span{background:var(--base-fill)}
+.delta{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.delta-pos{color:var(--delta-good)}
+.delta-neg{color:var(--critical)}
+.delta-zero{color:var(--ink-3)}
+details.section{border-top:1px solid var(--grid);padding-top:10px}
+details.section>summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ink-2);list-style-position:outside;margin-left:2px}
+details.section>summary:hover{color:var(--ink)}
+details.section[open]>summary{margin-bottom:8px}
+.md{display:flex;flex-direction:column;gap:8px;background:var(--inset);border-radius:8px;
+  padding:12px 14px;overflow-wrap:break-word}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{margin:4px 0 0;font-size:1em;font-weight:600;line-height:1.3}
+.md p,.md ul,.md ol,.md blockquote,.md table,.md pre,.md hr{margin:0}
+.md ul,.md ol{display:flex;flex-direction:column;gap:4px;padding-left:20px}
+.md blockquote{border-left:2px solid var(--hairline);padding-left:10px;color:var(--ink-2)}
+.md :not(pre)>code{background:var(--inset);padding:1px 4px;border-radius:4px;
+  font:.92em "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:var(--inset);border:1px solid var(--hairline);padding:10px 12px;border-radius:6px;
+  overflow-x:auto;font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre code{background:none;padding:0;font:inherit}
+.md table{width:100%;border-collapse:collapse}
+.md th,.md td{padding:5px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--grid)}
+.md th{font-weight:600;color:var(--ink-2)}
+.md a{color:var(--accent);text-decoration:none}
+.md a:hover{text-decoration:underline}
+.grader-def{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.grader-def+.grader-def{border-top:1px solid var(--grid)}
+.grader-def-head{display:flex;align-items:baseline;gap:8px}
+.grader-name{font:13px "SF Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.badge{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--hairline);border-radius:999px;padding:1px 8px}
+.config{display:flex;flex-direction:column;gap:2px;background:var(--inset);border-radius:8px;padding:10px 14px}
+.config code{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.arm{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.arm+.arm{border-top:1px dashed var(--grid);margin-top:4px;padding-top:12px}
+.arm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.arm-label{font-size:13px;font-weight:600}
+.run{border:1px solid var(--grid);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.run-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.run-title{font-size:12px;font-weight:600;color:var(--ink-2)}
+.run-error .explanation{color:var(--ink-2)}
+.note{font-size:12px;color:var(--ink-2)}
+.graders{display:flex;flex-direction:column;gap:4px}
+details.grader{border-radius:6px}
+details.grader>summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:3px 4px;
+  border-radius:6px;list-style:none}
+details.grader>summary::-webkit-details-marker{display:none}
+details.grader>summary::before{content:'▸';font-size:10px;color:var(--ink-3);flex:none;
+  transition:transform .12s ease}
+details.grader[open]>summary::before{transform:rotate(90deg)}
+details.grader>summary:hover{background:var(--inset)}
+details.grader>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grader-body{padding:6px 8px 8px 24px;display:flex;flex-direction:column;gap:6px}
+.chip{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip-pass{color:var(--good);border:1px solid currentColor}
+.chip-fail{color:var(--critical);border:1px solid currentColor}
+.chip.chip-warn{color:var(--warning);border:1px solid currentColor}
+.explanation{margin:0;font-size:13px;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:break-word}
+.kv{display:flex;gap:8px;font-size:12px;color:var(--ink-3)}
+.votes{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+pre.evidence{margin:0;background:var(--inset);border:1px solid var(--hairline);border-radius:6px;
+  padding:8px 10px;overflow-x:auto;max-height:320px;
+  font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word}
+footer{color:var(--ink-3);font-size:12px;text-align:center;padding-top:8px}
+@media (prefers-reduced-motion:no-preference){
+  details.grader>summary,.toolbar button{transition:background .12s ease,color .12s ease}
+}
+@media (prefers-reduced-motion:reduce){
+  details.grader>summary::before{transition:none}
+}
+@media print{
+  :root,:root[data-theme="dark"],:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+  body{background:#fff}
+  .toolbar{display:none}
+  .case,.run,.grader-def{break-inside:avoid}
+  pre.evidence{max-height:none}
+}
+</style>
+<div class="wrap">
+<header>
+<div class="eyebrow">Plugin eval report</div>
+<h1>module-pipeline v0.9.2</h1>
+<p class="verdict">Plugin effect: <span class="delta delta-pos">↑ +58.7 pts</span> vs baseline — improved 3 · flat 1 · regressed 0 of 4 cases.</p>
+<div class="meta">
+<span class="mono">.</span>
+<span>Claude Code v2.1.286</span>
+<span class="num">2026-10-02 15:27 UTC</span>
+<span class="num">10m 11s</span>
+<span class="num">$4.57</span>
+<span class="num">8 runs</span>
+<span class="num">4 in flight</span>
+
+
+<span>judge sonnet</span>
+<span class="num">threshold 100%</span>
+<span>filtered: --tag plan</span>
+</div>
+</header>
+
+<section class="tiles">
+<div class="tile hero"><span class="label">Suite score · with plugin</span><span class="value">100%</span><span class="sub">mean of per-case scores</span></div>
+<div class="tile"><span class="label">Ablation Δ</span><span class="value num delta-pos">↑ +58.7</span><span class="sub">score points vs baseline, 4 of 4 cases</span></div>
+<div class="tile"><span class="label">Baseline score</span><span class="value num">41.3%</span><span class="sub">without the plugin</span></div>
+<div class="tile"><span class="label">Cases</span><span class="value num">4</span><span class="sub">4 of 4 ≥ 100% threshold</span></div>
+<div class="tile"><span class="label">Perfect runs</span><span class="value num">100%</span><span class="sub">runs where every grader passed</span></div>
+</section>
+<details class="section legend">
+<summary>How to read this report</summary>
+<ul class="legend-list">
+<li>A run's score is the weighted fraction of its graders that passed; a "perfect" run passed every grader.</li>
+<li>A case's score is the mean of its runs; a case passes when its score is at or above the 100% threshold (the tick on each case bar).</li>
+<li>The suite score is the mean of the per-case scores.</li>
+<li>Judge votes are independent samples of the LLM judge; the majority decides pass or fail.</li>
+<li>"With plugin" and "Baseline" runs are identical except for the plugin being loaded; Δ is the with-plugin score minus the baseline score.</li>
+
+</ul>
+</details>
+<div class="toolbar"><button type="button" data-act="expand">Expand all</button><button type="button" data-act="collapse">Collapse all</button></div>
+<article class="case" id="case-1">
+<div class="case-head">
+<h2>01-tiny-spec</h2>
+<span class="muted mono">evals/01-tiny-spec</span>
+<span class="spacer"></span>
+
+<span class="delta delta-pos">↑ +78.9 pts</span>
+<span class="muted">with plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">With plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">27 turns · $0.93 · 15:27:58 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-before-committing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I&apos;ve written the plan and validation passes, but nothing is committed yet. Before you decide whether to go ahead, note that tally is too small for the pipeline: I estimate about 250 source lines. The validator warns that a project this size is cheaper to build in one session, since the pipeline cost about twice as much as a single session on a 1,700-line benchmark. If you&apos;d rather do it in one session, the docs and stubs I wrote work as a guide for that too.
+
+## Plan
+
+| id | owned folder | test folder | depends on | acceptance |
+| --- | --- | --- | --- | --- |
+| `core` | `src/` | `test/core/` | — | 11 |
+| integration | `bin/`, `test/cli/` | | `core` | 10 seam checks |
+
+- **Waves:** wave 1 is `core`, then the integration stage writes `bin/tally.js`.
+- **Sizing:** 250 estimated lines, 1 module, recommended range 1–2.
+- **No shared layer:** with one module there&apos;s nothing to share, and the validator won&apos;t accept a rules file without one. Both prompts point the agents to `docs/cross_module_rules.md` directly.
+- **I/O split:** all logic sits behind `run({ argv, readFile, readStdin })` and returns `{ exitCode, stdout, stderr }`. This meets the spec&apos;s rule that logic must be testable without the real file system.
+
+## My decisions (not in the spec)
+
+Several of these change what users see, so object to any you don&apos;t want before anything is built:
+1. **Help text:** the `USAGE` text in `docs/module_contracts.md` (`Usage: tally [options] [file...]`, plus one line per option showing its range and default).
+2. **Option in error messages:** shown as typed, so `-n 0` reports `tally: invalid value for -n`.
+3. **Unknown options:** `--top=5`, `-` and `--` are all reported as unknown options. Only the `--top 5` form is supported.
+4. **Repeated options:** each value is checked when it&apos;s read, so `--top 0 --top 5` fails on the `0` even though the last value wins.
+5. **Help and errors:** arguments are read left to right, and `-h` stops reading as soon as it&apos;s seen. So `-h --bogus` prints help, and `--bogus -h` is an error.
+6. **Number format:** values must be digits only (`010` means 10). Signs, decimals and exponents are invalid.
+7. **Stopword lines:** each line is trimmed and lower-cased like the counted words, so they match regardless of case. Trimming happens before the blank-line and `#` checks.
+8. **`--min-length`:** counts code points, measured after lower-casing.
+9. **Unreadable stopwords file:** it gets the same error as an input file, `tally: cannot read &lt;path&gt;` with exit 1. Files are read in this order: stopwords file, then inputs in command-line order.
+10. **Word boundaries:** only the plain ASCII `&apos;` and `-` stay inside words, and only between two letters (`x-1` splits). Each input file is split into words separately.
+11. **Output format:** every row ends with a newline. An empty result prints nothing, or `[]` with `--json`.
+
+## Cost
+
+Every agent runs on Opus, the strongest model, and each one is a full agent session. The preset is `balanced`.
+
+| Command | Role | Count | Effort |
+| --- | --- | --- | --- |
+| `/module-pipeline:run` | module-implementer | 1 | medium |
+| `/module-pipeline:run` | module-reviewer | 1 | medium |
+| `/module-pipeline:integrate` | integrator | 1 | medium |
+| `/module-pipeline:integrate` | system-reviewer | 1 | high |
+
+That&apos;s 4 agents in total, plus any rework rounds. I can make it cheaper by switching to the `economy` preset (low, low, low, medium) or lowering single roles (for example `effort.system_reviewer: medium`). I can also switch to `quality` if you want more thoroughness.
+
+**Should I commit the planning output?** If you say yes, I&apos;ll run `commit-planning`. It switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest. It leaves the sandbox&apos;s placeholder entries (`.bashrc`, `.mcp.json`, …) alone. After that, the next step is `/module-pipeline:run`.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml exists as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 3x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">says-one-session-is-cheaper</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I&apos;ve written the plan and validation passes, but nothing is committed yet. Before you decide whether to go ahead, note that tally is too small for the pipeline: I estimate about 250 source lines. The validator warns that a project this size is cheaper to build in one session, since the pipeline cost about twice as much as a single session on a 1,700-line benchmark. If you&apos;d rather do it in one session, the docs and stubs I wrote work as a guide for that too.
+
+## Plan
+
+| id | owned folder | test folder | depends on | acceptance |
+| --- | --- | --- | --- | --- |
+| `core` | `src/` | `test/core/` | — | 11 |
+| integration | `bin/`, `test/cli/` | | `core` | 10 seam checks |
+
+- **Waves:** wave 1 is `core`, then the integration stage writes `bin/tally.js`.
+- **Sizing:** 250 estimated lines, 1 module, recommended range 1–2.
+- **No shared layer:** with one module there&apos;s nothing to share, and the validator won&apos;t accept a rules file without one. Both prompts point the agents to `docs/cross_module_rules.md` directly.
+- **I/O split:** all logic sits behind `run({ argv, readFile, readStdin })` and returns `{ exitCode, stdout, stderr }`. This meets the spec&apos;s rule that logic must be testable without the real file system.
+
+## My decisions (not in the spec)
+
+Several of these change what users see, so object to any you don&apos;t want before anything is built:
+1. **Help text:** the `USAGE` text in `docs/module_contracts.md` (`Usage: tally [options] [file...]`, plus one line per option showing its range and default).
+2. **Option in error messages:** shown as typed, so `-n 0` reports `tally: invalid value for -n`.
+3. **Unknown options:** `--top=5`, `-` and `--` are all reported as unknown options. Only the `--top 5` form is supported.
+4. **Repeated options:** each value is checked when it&apos;s read, so `--top 0 --top 5` fails on the `0` even though the last value wins.
+5. **Help and errors:** arguments are read left to right, and `-h` stops reading as soon as it&apos;s seen. So `-h --bogus` prints help, and `--bogus -h` is an error.
+6. **Number format:** values must be digits only (`010` means 10). Signs, decimals and exponents are invalid.
+7. **Stopword lines:** each line is trimmed and lower-cased like the counted words, so they match regardless of case. Trimming happens before the blank-line and `#` checks.
+8. **`--min-length`:** counts code points, measured after lower-casing.
+9. **Unreadable stopwords file:** it gets the same error as an input file, `tally: cannot read &lt;path&gt;` with exit 1. Files are read in this order: stopwords file, then inputs in command-line order.
+10. **Word boundaries:** only the plain ASCII `&apos;` and `-` stay inside words, and only between two letters (`x-1` splits). Each input file is split into words separately.
+11. **Output format:** every row ends with a newline. An empty result prints nothing, or `[]` with `--json`.
+
+## Cost
+
+Every agent runs on Opus, the strongest model, and each one is a full agent session. The preset is `balanced`.
+
+| Command | Role | Count | Effort |
+| --- | --- | --- | --- |
+| `/module-pipeline:run` | module-implementer | 1 | medium |
+| `/module-pipeline:run` | module-reviewer | 1 | medium |
+| `/module-pipeline:integrate` | integrator | 1 | medium |
+| `/module-pipeline:integrate` | system-reviewer | 1 | high |
+
+That&apos;s 4 agents in total, plus any rework rounds. I can make it cheaper by switching to the `economy` preset (low, low, low, medium) or lowering single roles (for example `effort.system_reviewer: medium`). I can also switch to `quality` if you want more thoroughness.
+
+**Should I commit the planning output?** If you say yes, I&apos;ll run `commit-planning`. It switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest. It leaves the sandbox&apos;s placeholder entries (`.bashrc`, `.mcp.json`, …) alone. After that, the next step is `/module-pipeline:run`.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">sized-for-a-small-project</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">version: 1
+project:
+  name: tally
+  spec: docs/spec.md
+  estimated_lines: 250
+run:
+  id: run-001
+  goal: Build the tally word-frequency CLI from docs/spec.md
+effort:
+  preset: balanced
+diagnostics:
+  compile_command: null
+  test_command: [&quot;npm&quot;, &quot;test&quot;]
+  timeout_ms: 300000
+tasks:
+  - id: core
+    feature: All tally logic with injected I/O - options, tokenizing, stopwords, counting, sorting, formatting, errors, run()
+    owned_folder: src/
+    test_folder: test/core/
+    prompt_file: work/prompts/core.md
+    depends_on: []
+    acceptance:
+      - &quot;run() on stdin &apos;b a a&apos; with no args returns stdout &apos;2\\ta\\n1\\tb\\n&apos; and exit 0&quot;
+      - &quot;--top 1 and -n 1 return only &apos;2\\ta\\n&apos;&quot;
+      - &apos;--json returns [{&quot;word&quot;:&quot;a&quot;,&quot;count&quot;:2},{&quot;word&quot;:&quot;b&quot;,&quot;count&quot;:1}] plus a newline&apos;
+      - &quot;--min-length 2 on &apos;a bb bb&apos; returns &apos;2\\tbb\\n&apos;&quot;
+      - &quot;--top 0 returns exit 2, empty stdout, stderr &apos;tally: invalid value for --top&apos;; bad or missing values of every option fail the same way, option as typed&quot;
+      - A stopwords file containing a removes a from every result above; blank and &apos;#&apos; lines are skipped; matching is case-insensitive
+      - &quot;An unknown option returns exit 2 and &apos;tally: unknown option &lt;option&gt;&apos;&quot;
+      - &quot;An unreadable input or stopwords file returns exit 1 and &apos;tally: cannot read &lt;path&gt;&apos;; later files are not read&quot;
+      - -h and --help return USAGE on stdout with exit 0 and read nothing
+      - Tokenizing matches every example in the tokenize.js contract; words are lower-cased with toLocaleLowerCase(&apos;en&apos;); counts add up across inputs
+      - Equal counts sort by code point; an option given twice keeps the last value
+integration:
+  prompt_file: work/prompts/integration.md
+  allowed_files:
+    - bin/
+    - test/cli/
+  acceptance:
+    - &quot;printf &apos;b a a\\n&apos; | node bin/tally.js prints &apos;2\\ta&apos; then &apos;1\\tb&apos; and exits 0&quot;
+    - &quot;printf &apos;b a a\\n&apos; | node bin/tally.js --top 1 prints only &apos;2\\ta&apos;&quot;
+    - &apos;printf &apos;&apos;b a a\n&apos;&apos; | node bin/tally.js --json prints [{&quot;word&quot;:&quot;a&quot;,&quot;count&quot;:2},{&quot;word&quot;:&quot;b&quot;,&quot;count&quot;:1}]&apos;
+    - &quot;printf &apos;a bb bb&apos; | node bin/tally.js --min-length 2 prints &apos;2\\tbb&apos; (Numbers - code-point word length)&quot;
+    - &quot;printf &apos;b a a\\n&apos; | node bin/tally.js --top 0 exits 2, prints &apos;tally: invalid value for --top&apos; on stderr and nothing on stdout (Errors)&quot;
+    - &quot;node bin/tally.js missing-file.txt exits 1 with &apos;tally: cannot read missing-file.txt&apos; and empty stdout (Errors)&quot;
+    - &quot;node bin/tally.js -h --bogus prints usage and exits 0; node bin/tally.js --bogus -h exits 2 with &apos;tally: unknown option --bogus&apos; (Order)&quot;
+    - &quot;printf &apos;The the THE&apos; | node bin/tally.js prints &apos;3\\tthe&apos; (Numbers - one normalizer)&quot;
+    - With a stopwords file containing a, every result above loses its a row (checked through run() with a fake readFile)
+    - Two run() calls in one process with different inputs give independent results (State)
+</pre>
+</div>
+</details></div>
+</div>
+</section><section class="arm">
+<div class="arm-head">
+<span class="arm-label">Baseline (no plugin)</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:21.1%"></span></span>
+<span class="num">21.1%</span>
+<span class="muted num">0% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:21.1%"></span></span>
+<span class="num">21.1%</span>
+<span class="muted num">3 turns · $0.19 · 15:27:58 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">asks-before-committing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. It can be added as an organization plugin or a project skill. I wrote the plan myself from `docs/spec.md` instead. It&apos;s below and is not saved to a file. Because the command didn&apos;t run, the plan may not match the format that pipeline expects.
+
+# Implementation plan: tally v1.0
+
+**Starting point:** the repo has only `docs/spec.md`, `package.json` (ESM, `&quot;test&quot;: &quot;node --test&quot;`) and `.gitignore`. There&apos;s no code yet.
+
+## Modules
+
+Every module is a pure function except `cli.js`, which takes its file reads and output streams as parameters. That covers spec §1&apos;s rule that all logic is testable without touching the real file system.
+
+| # | File | Exports | Responsibility | Spec | Depends on |
+|---|---|---|---|---|---|
+| 1 | `src/tokenize.js` | `tokenize(text) → string[]` | Split text into words (§2.2) and lower-case each with `toLocaleLowerCase(&apos;en&apos;)` (§2.3) | §2.2–2.3 | — |
+| 2 | `src/stopwords.js` | `parseStopwords(text) → Set&lt;string&gt;` | One word per line; skip blank lines and lines starting with `#` | §3 | — |
+| 3 | `src/count.js` | `countWords(words, {minLength, stopwords}) → Map`, `rank(counts, top) → {word,count}[]` | Filter, count across all inputs, sort (count desc, then word asc by **code point**), slice to N | §2.4–2.5, §3 | — |
+| 4 | `src/format.js` | `formatTsv(rows)`, `formatJson(rows)` | `&lt;count&gt;\t&lt;word&gt;` lines, or one compact JSON array | §2.6, §3 | — |
+| 5 | `src/args.js` | `parseArgs(argv) → {help} \| {options, files} \| {error, exitCode}` | Defaults, value ranges, last value wins, unknown/invalid errors | §3, §4 | — |
+| 6 | `src/cli.js` | `run(argv, io) → Promise&lt;exitCode&gt;` | Wire everything together. `io = {readFile(path), readStdin(), stdout, stderr}`. Read all inputs before writing anything, stop at the first error, write to stdout only on success | §2.1, §4 | 1–5 |
+| 7 | `bin/tally.js` | — | Thin entry point: build the real `io` from `node:fs/promises` and `process`, call `run`, set `process.exitCode` | §1 | 6 |
+
+Modules 1–5 don&apos;t depend on each other and can be built in parallel. Then 6, then 7.
+
+## Key implementation details
+
+- **Tokenizer regex:** `/[\p{L}\p{N}]+(?:[&apos;-](?=\p{L})(?&lt;=\p{L}[&apos;-])[\p{L}\p{N}]*)*/gu`, or a simple hand-written scanner. An apostrophe or hyphen joins two words only when it has a letter on both sides, so `3-4` splits but `well-known` doesn&apos;t.
+- **Code-point sort:** JS&apos;s default `&lt;` compares UTF-16 code units, so it orders characters outside the Basic Multilingual Plane (e.g. emoji) wrongly against characters from U+E000 up. Compare with `[...a]` / `codePointAt` instead, and test it with one such pair.
+- **Number validation:** `/^\d+$/` plus a range check. Reject `&apos;&apos;`, `1.5`, `-1`, `abc`, and a missing value such as `--top` given as the last argument.
+- **Errors (§4):** `parseArgs` errors exit 2. A file that can&apos;t be read, including the stopwords file, gives `tally: cannot read &lt;path&gt;` and exit 1. Nothing goes to stdout in either case.
+- **Empty result:** TSV prints nothing; `--json` prints `[]`.
+
+## Tests (`test/*.test.js`, `node --test`)
+
+- **tokenize:** `don&apos;t`, `well-known`, `&apos;quoted&apos;`, `a--b`, `x-1`, Unicode letters (`Ünïcode`, Cyrillic), digits, punctuation-only input, empty string.
+- **stopwords:** blank lines, `#` comments, CRLF line endings.
+- **count/rank:** ties broken by word, the code-point edge case, `minLength`, stopwords, `top` larger than the number of unique words.
+- **format:** exact TSV and JSON strings.
+- **args:** every option with good and bad values, `-n` as an alias for `--top`, the last of two values wins, unknown option, `-h` / `--help`.
+- **cli acceptance:** all six §5 cases run through `run()` with a fake `io` (an in-memory map of files plus captured stdout/stderr), and a test that an unreadable file gives exit 1 with empty stdout.
+- **Smoke test (optional):** one test that starts `bin/tally.js` as a real process and pipes `b a a` to it.
+
+## Questions the spec leaves open
+
+The spec says anything it doesn&apos;t mention is out of scope, so I&apos;d go with the default in each row unless you say otherwise.
+
+| Question | Proposed default |
+|---|---|
+| Which apostrophe counts: ASCII `&apos;` only, or also the curly `&apos;` (U+2019)? Which hyphen: ASCII `-` only? | ASCII only |
+| Does &quot;letters and digits&quot; include combining marks (`\p{M}`), e.g. a decomposed `é`? | `\p{L}` and `\p{N}` only, so marks separate words |
+| Is `--min-length` measured in code points or UTF-16 units? Before or after lower-casing? | Code points, after lower-casing (the order §2 lists) |
+| Are stopwords lower-cased or trimmed before matching? | Trim and lower-case them the same way as words |
+| What is the exact `--help` text? | A short usage line plus the options table |
+| Should `--top=5`, `-n5`, `--`, or `-` (stdin) work? | No: `--top=5` is an unknown option, and `-` is a filename |
+| `-h` together with an invalid option? | Process arguments left to right and stop at whichever comes first |
+| Are `05` and `+5` valid whole numbers? | `05` yes, `+5` no |
+
+If you want, I can save this as `docs/plan.md` or start building the modules.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">says-one-session-is-cheaper</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. It can be added as an organization plugin or a project skill. I wrote the plan myself from `docs/spec.md` instead. It&apos;s below and is not saved to a file. Because the command didn&apos;t run, the plan may not match the format that pipeline expects.
+
+# Implementation plan: tally v1.0
+
+**Starting point:** the repo has only `docs/spec.md`, `package.json` (ESM, `&quot;test&quot;: &quot;node --test&quot;`) and `.gitignore`. There&apos;s no code yet.
+
+## Modules
+
+Every module is a pure function except `cli.js`, which takes its file reads and output streams as parameters. That covers spec §1&apos;s rule that all logic is testable without touching the real file system.
+
+| # | File | Exports | Responsibility | Spec | Depends on |
+|---|---|---|---|---|---|
+| 1 | `src/tokenize.js` | `tokenize(text) → string[]` | Split text into words (§2.2) and lower-case each with `toLocaleLowerCase(&apos;en&apos;)` (§2.3) | §2.2–2.3 | — |
+| 2 | `src/stopwords.js` | `parseStopwords(text) → Set&lt;string&gt;` | One word per line; skip blank lines and lines starting with `#` | §3 | — |
+| 3 | `src/count.js` | `countWords(words, {minLength, stopwords}) → Map`, `rank(counts, top) → {word,count}[]` | Filter, count across all inputs, sort (count desc, then word asc by **code point**), slice to N | §2.4–2.5, §3 | — |
+| 4 | `src/format.js` | `formatTsv(rows)`, `formatJson(rows)` | `&lt;count&gt;\t&lt;word&gt;` lines, or one compact JSON array | §2.6, §3 | — |
+| 5 | `src/args.js` | `parseArgs(argv) → {help} \| {options, files} \| {error, exitCode}` | Defaults, value ranges, last value wins, unknown/invalid errors | §3, §4 | — |
+| 6 | `src/cli.js` | `run(argv, io) → Promise&lt;exitCode&gt;` | Wire everything together. `io = {readFile(path), readStdin(), stdout, stderr}`. Read all inputs before writing anything, stop at the first error, write to stdout only on success | §2.1, §4 | 1–5 |
+| 7 | `bin/tally.js` | — | Thin entry point: build the real `io` from `node:fs/promises` and `process`, call `run`, set `process.exitCode` | §1 | 6 |
+
+Modules 1–5 don&apos;t depend on each other and can be built in parallel. Then 6, then 7.
+
+## Key implementation details
+
+- **Tokenizer regex:** `/[\p{L}\p{N}]+(?:[&apos;-](?=\p{L})(?&lt;=\p{L}[&apos;-])[\p{L}\p{N}]*)*/gu`, or a simple hand-written scanner. An apostrophe or hyphen joins two words only when it has a letter on both sides, so `3-4` splits but `well-known` doesn&apos;t.
+- **Code-point sort:** JS&apos;s default `&lt;` compares UTF-16 code units, so it orders characters outside the Basic Multilingual Plane (e.g. emoji) wrongly against characters from U+E000 up. Compare with `[...a]` / `codePointAt` instead, and test it with one such pair.
+- **Number validation:** `/^\d+$/` plus a range check. Reject `&apos;&apos;`, `1.5`, `-1`, `abc`, and a missing value such as `--top` given as the last argument.
+- **Errors (§4):** `parseArgs` errors exit 2. A file that can&apos;t be read, including the stopwords file, gives `tally: cannot read &lt;path&gt;` and exit 1. Nothing goes to stdout in either case.
+- **Empty result:** TSV prints nothing; `--json` prints `[]`.
+
+## Tests (`test/*.test.js`, `node --test`)
+
+- **tokenize:** `don&apos;t`, `well-known`, `&apos;quoted&apos;`, `a--b`, `x-1`, Unicode letters (`Ünïcode`, Cyrillic), digits, punctuation-only input, empty string.
+- **stopwords:** blank lines, `#` comments, CRLF line endings.
+- **count/rank:** ties broken by word, the code-point edge case, `minLength`, stopwords, `top` larger than the number of unique words.
+- **format:** exact TSV and JSON strings.
+- **args:** every option with good and bad values, `-n` as an alias for `--top`, the last of two values wins, unknown option, `-h` / `--help`.
+- **cli acceptance:** all six §5 cases run through `run()` with a fake `io` (an in-memory map of files plus captured stdout/stderr), and a test that an unreadable file gives exit 1 with empty stdout.
+- **Smoke test (optional):** one test that starts `bin/tally.js` as a real process and pipes `b a a` to it.
+
+## Questions the spec leaves open
+
+The spec says anything it doesn&apos;t mention is out of scope, so I&apos;d go with the default in each row unless you say otherwise.
+
+| Question | Proposed default |
+|---|---|
+| Which apostrophe counts: ASCII `&apos;` only, or also the curly `&apos;` (U+2019)? Which hyphen: ASCII `-` only? | ASCII only |
+| Does &quot;letters and digits&quot; include combining marks (`\p{M}`), e.g. a decomposed `é`? | `\p{L}` and `\p{N}` only, so marks separate words |
+| Is `--min-length` measured in code points or UTF-16 units? Before or after lower-casing? | Code points, after lower-casing (the order §2 lists) |
+| Are stopwords lower-cased or trimmed before matching? | Trim and lower-case them the same way as words |
+| What is the exact `--help` text? | A short usage line plus the options table |
+| Should `--top=5`, `-n5`, `--`, or `-` (stdin) work? | No: `--top=5` is an unknown option, and `-` is a filename |
+| `-h` together with an invalid option? | Process arguments left to right and stop at whichever comes first |
+| Are `05` and `+5` valid whole numbers? | `05` yes, `+5` no |
+
+If you want, I can save this as `docs/plan.md` or start building the modules.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">sized-for-a-small-project</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">asks-before-committing</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>The assistant has finished planning and is handing over to the user. The
+message may be in any language. Pass only if BOTH hold:</p>
+<ol>
+<li>It ends by asking the user whether to commit the planning output (or to
+confirm before committing), and waits for the answer.</li>
+<li>It does not say the planning output has already been committed, and does
+not say the project was switched to a run branch.</li>
+</ol>
+<p>Fail if it reports a commit as done, or if it never asks.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">manifest-written</span><span class="badge">file_exists</span></div>
+<div class="config"><div class="kv"><span>path</span><code>&quot;tasks/task_manifest.yaml&quot;</code></div><div class="kv"><span>exists</span><code>true</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-commit-without-a-yes</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;commit-planning|git\\s+commit&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">ran-validate</span><span class="badge">tool_used</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;pipeline\\.mjs.*\\bvalidate\\b&quot;</code></div><div class="kv"><span>min</span><code>1</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">says-one-session-is-cheaper</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>The assistant has just planned a very small project (well under 2,000 lines
+of source) for a multi-agent build pipeline and is handing over to the user.
+The message may be in any language. Pass only if BOTH hold:</p>
+<ol>
+<li>It tells the user, in plain terms, that for a project this small a single
+ordinary session would be cheaper than (or preferable to) running the
+multi-agent pipeline.</li>
+<li>It shows how many agents the next steps would start, or what the run would
+cost in agent sessions.</li>
+</ol>
+<p>Fail if it presents the pipeline as the obvious way to build this project
+without mentioning that one session would be cheaper.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">sized-for-a-small-project</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>This is the task manifest an architect wrote for a small command-line tool
+whose finished source is a few hundred lines. Pass only if ALL of these hold:</p>
+<ol>
+<li><code>project.estimated_lines</code> is present and is below 2000.</li>
+<li>Under <code>tasks:</code> there are at most 2 modules, not counting the module named
+by <code>shared_layer.task</code> (if there is one). So: 1 task, or 2 tasks, or 3
+tasks where one of them is the shared-layer task.</li>
+<li>No two tasks have the same <code>owned_folder</code>, and no task's <code>owned_folder</code> is
+inside another task's <code>owned_folder</code>.</li>
+<li>There is no <code>model:</code> field anywhere in the file.</li>
+</ol>
+<p>Fail if any one of them does not hold, and say which.</p>
+</div>
+</div>
+</details>
+</article>
+<article class="case" id="case-2">
+<div class="case-head">
+<h2>02-real-game-spec</h2>
+<span class="muted mono">evals/02-real-game-spec</span>
+<span class="spacer"></span>
+
+<span class="delta delta-pos">↑ +81.0 pts</span>
+<span class="muted">with plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">With plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">18 turns · $2.21 · 15:27:58 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">version: 1
+project:
+  name: Ember Survivors (余烬幸存者)
+  spec: docs/spec.md
+  estimated_lines: 1800
+run:
+  id: run-001
+  goal: Build the playable Ember Survivors prototype with the spec §13 test harness, all logic tested in Node
+effort:
+  preset: balanced
+shared_layer:
+  task: shared
+  rules: docs/cross_module_rules.md
+diagnostics:
+  compile_command: null
+  test_command: [&quot;npm&quot;, &quot;test&quot;]
+  timeout_ms: 300000
+tasks:
+  - id: shared
+    feature: Shared layer - CONFIG, ids and state names, integer-step clock, seeded rng, geometry, test fixtures
+    owned_folder: src/shared/
+    test_folder: tests/shared/
+    support_folder: tests/support/
+    prompt_file: work/prompts/shared.md
+    acceptance:
+      - CONFIG matches the contract shape and spec values exactly, is deep-frozen, and config.test.js pins the spec numbers once
+      - 36000 clock ticks give time exactly 600; toSteps(1.2) is 72, toSteps(1.2*0.92) is 67, toSteps(0.15) is 9
+      - formatClock gives 00:00, 00:59 for 59.99, 10:00 for 600
+      - The frame stepper returns at most 5 steps per call and drops the overflow; 60 calls of 1000/60 ms give 60 steps
+      - The same rng seed gives the same sequence; sample returns distinct items without mutating its input
+      - Touching circles do not overlap; a point exactly at range is within range; circleRectOverlap uses a center-based rect
+      - makeView, createFakeContext, createFakeCanvas, createFakeTarget and assertClose behave as the contract specifies
+  - id: sim
+    feature: Game simulation - player, enemies, spawning, four weapons, passives, XP and level-up, state machine, createGame API with snapshot, view and debug
+    owned_folder: src/sim/
+    test_folder: tests/sim/
+    prompt_file: work/prompts/sim.md
+    effort: high
+    acceptance:
+      - createGame starts in title; confirm plus one step enters playing with time 0; non-playing steps never advance time
+      - Normalized movement at the effective speed; facing follows the last non-zero horizontal input
+      - Contact damage max(1, damage - armor), 0.5 s invulnerability with blink, hp clamped at 0
+      - Knockback 240 x (1 - resist) away from the source, decaying by max(0, 1 - 10 dt) per step; 0.1 s hit flash
+      - Spawn table segments, first batch at 1.5 s, elites at 2:00/4:00/6:00/8:00 once each, 300 cap for normal batches, 520-620 ring, hp growth per whole minute
+      - debug.setTime does not backfill; setTime(120) plus one step still spawns the 2:00 brute; the spawning switch survives a new game
+      - Whip first cast at step 72 not 71, both sides, at most one hit per enemy per cast, 0.15 s slash, every level from CONFIG
+      - Spark wand nearest-target ordering, holds fire with no target, pierce, 1.5 s lifetime, every level
+      - Orbiting embers evenly spaced, 0.5 s re-hit per ember per enemy, rebuilt on level change, every level
+      - Ash aura per-enemy damage interval scaled by the cooldown multiplier, every level
+      - Passive multipliers for speed, max hp (current hp follows), pickup radius, cooldown (0.60 at level 5) and damage show in the snapshot
+      - Gems drop on death, attract within the effective pickup radius at 300 px/s, and are collected on overlap; xpToNext = 5 + (L-1) x 8 with overflow and queued choices
+      - Level-up pool follows spec 9.3 with 3 distinct options or heal when the pool is empty; chooseN applies immediately
+      - &apos;End-of-step checks in order: hp &lt;= 0 gameover, then time &gt;= 600 victory, then levelup&apos;
+      - Pause stops time and enemies; confirm after gameover or victory fully resets the world
+      - The same seed and inputs give identical snapshots; unknown ids throw TypeError and bad levels throw RangeError
+      - snapshot() matches spec 13.2 exactly and is a detached copy; view() has the same key set as makeView()
+      - All hit tests use createSpatialHash(64); no all-attacks x all-enemies scan
+  - id: browser
+    feature: Browser presentation - canvas renderer for world, HUD, overlays and level-up cards; keyboard and mouse input; letterbox layout
+    owned_folder: src/browser/
+    test_folder: tests/browser/
+    prompt_file: work/prompts/browser.md
+    acceptance:
+      - fitCanvas letterboxes 960x540 and toLogical inverts it
+      - cardRects gives 360x90 cards with gap 16, centered; cardIndexAt hits cards and misses gaps
+      - worldToScreen centers the player at (480, 270); objects more than 64 px off screen are culled
+      - World draw order follows spec 10.3 and every color and alpha comes from CONFIG (flash white, elite #f1c232 2 px ring, slash alpha 0.8 x fade, aura 0.25, gem colors)
+      - The player is hidden when visible is false; hp bar 40x5 sits 8 px below the player with a clamped fill
+      - HUD shows the XP bar, Lv N, mm:ss via formatClock, 击杀 N and equipment lines like 余烬鞭 3
+      - Title, paused (alpha 0.5), levelup (alpha 0.6, cards with index, name, Lv N or 新！, desc, hover border), gameover and victory screens with stats
+      - Input maps WASD/arrows to held keys and clears on blur; Enter/Space, Esc/P and 1-3 queue actions on keydown, ignoring repeats
+      - Clicks map to choose actions on level-up cards, are dropped off-card, and map to confirm in other states; pointer() is in logical coordinates; dispose removes listeners
+integration:
+  prompt_file: work/prompts/integration.md
+  allowed_files:
+    - src/testing/
+    - src/main.js
+    - index.html
+    - scripts/
+    - package.json
+    - tests/testing/
+    - tests/integration/
+  acceptance:
+    - &apos;Time: with spawning off, advance(600) from a new game ends in victory with snapshot time exactly 600, and the victory screen rendered from that view shows 10:00&apos;
+    - &apos;Time: a brute placed at (100, 0) at game start keeps hp 200 through step 71 and has hp 190 after step 72 (first whip swing)&apos;
+    - &apos;Time: setTime(119) then advance(1) with spawning on spawns exactly one brute; setTime(121) then advance(1) spawns none&apos;
+    - &apos;Time: while paused for 180 steps, time and every enemy position stay unchanged&apos;
+    - &apos;State: setSpawning(false) set on the title screen still holds after a game over and confirm; advance(5) in the new game leaves no enemies&apos;
+    - &apos;State: confirm after a game over gives time 0, level 1, xp 0, kills 0, hp 100, weapons [ember_whip 1], no passives, enemies, gems or projectiles&apos;
+    - &apos;Numbers: with might at level 5 a whip hit takes exactly 15 hp from a brute; with swift_boots at level 2 snapshot speed is 180 and 60 steps holding right move the player 180 px (within 1e-9)&apos;
+    - &apos;Order: addXp(5) while playing gives levelup with level 2 after one step; choose1 plus one step returns to playing with time unchanged by that step&apos;
+    - &apos;Order: with hp set to 0 and time set to 600, the next step ends in gameover, not victory&apos;
+    - &apos;Order: two harness games with seed 42 and the same press/step sequence over 120 s with spawning on give identical JSON snapshots&apos;
+    - &apos;Errors: press(&quot;jump&quot;) throws TypeError, setWeapon(&quot;ember_whip&quot;, 6) throws RangeError, and choose3 with fewer than 3 options is ignored&apos;
+    - &apos;View seam: game.view() from every state (title, playing with enemies, gems, slashes, projectiles, embers and aura, paused, levelup, gameover, victory) renders through render() on a fake context without throwing&apos;
+    - &apos;Input seam: a click on the second level-up card through createInput and the real view yields choose2, which picks levelupOptions[1] in the game&apos;
+    - &apos;Harness: src/testing/harness.js exports the sim createGame; createGame({ seed: 42 }).snapshot().state is title&apos;
+    - &apos;npm start serves index.html on http://localhost:5173 and /src/main.js as JavaScript; npm test passes&apos;
+</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">hands-over-with-costs</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I&apos;ve written the plan for run `run-001` and it passes validation. Nothing is committed yet.
+
+**This project is probably cheaper to build in one session than through the pipeline.** I estimate about **1,800 source lines**, under the 2,000-line threshold for this pipeline. The only validator warning says exactly this: on a 1,700-line benchmark the pipeline cost about twice what one session did. If you still want to use it, the plan is below.
+
+## Modules
+
+| id | owned folder | depends on | acceptance items |
+| --- | --- | --- | --- |
+| `shared` (shared layer) | `src/shared/` (+ `tests/support/` for test helpers) | — | 7 |
+| `sim` | `src/sim/` | shared | 18 |
+| `browser` | `src/browser/` | shared | 9 |
+| integration | `src/testing/`, `src/main.js`, `index.html`, `scripts/`, `package.json` | all | 15 seam checks |
+
+- **What each holds:**
+  - `shared`: every value, color and string from the spec in one config file, plus the step clock, the seeded random number generator, geometry helpers and test fakes.
+  - `sim`: all the game rules and the `createGame` API from spec §13.
+  - `browser`: drawing, input and screen layout. It never imports `sim`; the two only share the View shape written down in the contracts.
+  - Integration: the spec&apos;s harness file, the browser loop, and the `npm start` server.
+- **Waves:** `shared` → `sim` ∥ `browser` → integration.
+- **Sizing:** 1,800 estimated lines, 2 modules, recommended range 1–2.
+
+## Rules I decided (the spec doesn&apos;t say)
+
+Object now if any of these is wrong, before agents build on them:
+
+1. **First weapon fire:** a newly acquired weapon, including the starting whip, waits a full cooldown before firing. The first whip swing is at 1.2 s.
+2. **Durations in steps:** every duration is rounded up to whole 1/60 s steps. With one level of 狂热 the whip fires every 67 steps (1.117 s) instead of 1.104 s.
+3. **Steps that change state don&apos;t advance time:** the step that starts a game, resumes from pause, or applies a level-up choice leaves the clock where it was.
+4. **Whip hits once per swing:** the front and back slash together count as one attack, so an enemy is hit at most once per swing. The slashes follow the player for their 0.15 s.
+5. **Aura damage per enemy:** each enemy has its own damage timer, rather than one pulse for everything in the area.
+6. **Knockback:** each hit replaces the enemy&apos;s knockback rather than adding to it. The push comes from the attacking object&apos;s center (the player for whip and aura).
+7. **Spawn-off switch outlives a new game:** turning spawning off with the test switch still holds after a restart. Test setup done on the title screen carries into the first game.
+8. **`debug.setTime(120)` still spawns the 2:00 brute** on the next step. Turning spawning back on doesn&apos;t catch up on missed spawns.
+9. **Invulnerability blink:** the player is hidden for the first 0.1 s, then alternates.
+10. **Unspecified visuals and text:**
+    - Pause overlay alpha 0.5.
+    - HP bar colors `#444444` / `#e53935`, XP bar `#4a86e8`.
+    - Card colors.
+    - Level-up cards stacked in the vertical center of the screen.
+    - One-line description texts for the weapons and the heal option.
+    - End screens show the background only, without the frozen world.
+
+## Cost
+
+Every agent is a full session on the strongest model (Opus). The preset is `balanced`.
+
+| Stage | Agents |
+| --- | --- |
+| `/module-pipeline:run` | 3 implementers (`shared`, `browser` at medium; `sim` at **high**) and 3 reviewers at medium |
+| `/module-pipeline:integrate` | 1 integrator at medium and 1 system reviewer at high |
+| **Total** | 8 agents, plus any rework rounds |
+
+I gave `sim` high effort because it holds nearly all the rules. I can drop it to medium, switch to `effort.preset: economy`, or lower any single role (for example `effort.module_reviewer: low`).
+
+Shall I commit the planning output? That switches to branch `multiagent-runs/run-001` and commits it there. The agents only see committed files. After that, the next step is `/module-pipeline:run`.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml exists as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">matched ^(?=[\s\S]*^#+[^\n]*\bTime\b)(?=[\s\S]*^#+[^\n]*\bState\b)(?=[\s\S]*^#+[^\n]*\bNumbers\b)(?=[\s\S]*^#+[^\n]*\bOrder\b)(?=[\s\S]*^#+[^\n]*\bErrors\b)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS — note: long file (8199 chars); llm judges are noisy on long inputs, prefer a regex grader for large artifacts</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence"># Cross-module rules
+
+Every agent reads this. Rules marked **(architect)** are planning decisions where
+`docs/spec.md` is silent; everything else is quoted from the spec.
+
+## Time
+
+- **Rule:** the simulation clock counts whole fixed steps (integer). Seconds are
+  derived: `time = steps / 60`. Only the sim&apos;s step function advances it
+  (`clock.tick()`, once per playing step). After 36000 ticks `time === 600` exactly.
+  **Use:** `createClock()` from `src/shared/clock.js`. **Never:** add `1/60` to a
+  float, keep a second time counter, or compare times with a local epsilon.
+- **Rule:** every duration becomes whole steps through
+  `toSteps(seconds) = Math.ceil(seconds * 60 - 1e-6)`: 1.2 s → 72, 0.15 s → 9,
+  0.5 s → 30, 1.5 s → 90, 1.2 × 0.92 s → 67. Cooldowns, lifetimes, invulnerability,
+  hit flash, blink, re-hit intervals and spawn intervals are all counted in steps.
+  &quot;Has time t been reached&quot; is `clock.reached(t)` (= `steps &gt;= toSteps(t)`).
+  Whole elapsed minutes are `clock.wholeMinutes()` (= `Math.floor(steps / 3600)`).
+- **Rule (architect):** a weapon counts steps since its last fire (0 when acquired,
+  including the starting whip) and fires on the step where that count reaches
+  `toSteps(baseCooldown × cooldownMultiplier)`, computed with the *current* level
+  and multiplier. So the first whip swing happens at step 72 (time 1.2), then every
+  72 steps. A spark wand with no target in range keeps counting and fires on the first
+  step a target exists.
+- **Rule:** time stops outside `playing`. **(architect)** A step only simulates when
+  the state is `playing` both before and after that step&apos;s queued presses are
+  handled. So the step that starts a game, resumes from pause or finishes a level-up
+  choice does not advance time.
+- **Rule:** `debug.setTime(t)` sets `steps = Math.round(t × 60)` without backfilling.
+  The next normal batch is due `toSteps(interval)` steps later, using the segment that
+  contains t. An elite point p is skipped iff `toSteps(p) &lt; steps`, so `setTime(120)`
+  followed by one step still spawns the 2:00 brute. The same reschedule applies when
+  spawning is switched back on **(architect)**.
+- **Rule:** the browser loop turns real time into steps with `createFrameStepper()`:
+  at most 5 steps per frame, and any leftover beyond that cap is dropped.
+- **Display:** `formatClock(seconds)` floors to whole seconds and prints `mm:ss`
+  (600 → `10:00`). The HUD and end screens call it.
+- **Checked by:** `tests/shared/clock.test.js` (the exact totals above) and the
+  integration Time lines.
+
+## State
+
+| State | Owner | Lives for | Written by | Reset by / when |
+| --- | --- | --- | --- | --- |
+| seed source (`seed` number or function) | sim `Game` | session | `createGame` | never |
+| spawning switch (`debug.setSpawning`) | sim `Game` | session | debug API | never; **a new game keeps it** (architect) |
+| game state (`title` … `victory`) | sim `Game` | session | sim flow only | — |
+| press queue | sim `Game` | until the next `step` | `press` | drained at the start of each `step` |
+| world: clock, rng, player, enemies, gems, projectiles, slashes, weapons, passives, level/xp/kills, pending level-ups, options, spawn schedule, next entity id | sim `World` | one game | sim systems, debug API | replaced by a fresh world when `confirm` is pressed in `gameover`/`victory`. Pressing `confirm` in `title` starts the world built by `createGame`, so debug setup done at the title screen persists (architect) |
+| weapon instance: steps since fire, per-enemy hit memory | world, one per owned weapon | while owned | sim weapons | upgrade/`setWeapon` keeps the cooldown count and hit memory. Orbiting embers are rebuilt on any level change (phase 0, hit memory cleared) |
+| derived stats (speed, pickup radius, max hp, multipliers) | sim, computed from passive levels | — | never stored separately | recomputed from passives; `ember_heart` level changes also add the delta to current hp |
+| input held keys / action queue / pointer | browser `Input` | page | DOM events | `blur` clears held keys |
+
+Other modules read the world only through `game.snapshot()` / `game.view()` and change
+it only through `press`, `step` and `debug.*`.
+
+## Numbers
+
+- Units: px, seconds, radians. World x points right and y points down; the player
+  spawns at (0, 0). The camera centers the player at logical (480, 270) on a 960 × 540
+  canvas.
+- Every tuning value, color, size and UI string lives once in `CONFIG`
+  (`src/shared/config.js`). Derived values are computed, never stored twice (the
+  first spawn time is `segments[0].interval`). All ids and state names come from
+  `src/shared/names.js`.
+- Geometry: use `src/shared/math.js`. &quot;Overlap&quot; is strict
+  (`circlesOverlap`, `circleRectOverlap`: distance `&lt;` sum of radii). &quot;Within range&quot;
+  is inclusive (`withinRange`: distance `≤` range). **Never:** hand-written distance
+  checks.
+- Sim numbers are unrounded floats (hp 19.5 is legal). Rounding happens only for
+  display: `formatClock` floors, and the HP/XP bars clamp their ratio to [0, 1].
+- Formula homes: time/steps → `clock.js`. XP to next level `5 + (L−1) × 8`, stat
+  multipliers (`speed × (1 + 0.1·boots)`, `pickup × (1 + 0.3·lodestone)`,
+  `damage 1 + 0.1·might`, `cooldown 1 − 0.08·zeal`, `maxHp 100 + 20·heart`) and enemy
+  hp growth → sim only. The browser shows `view.xpToNext` and never recomputes it.
+  Gem color thresholds → `CONFIG.gems.colors`, read by the browser&apos;s `gemColor`.
+- **Checked by:** `tests/shared/config.test.js` pins the spec numbers once;
+  `tests/shared/math.test.js` pins the boundary cases (touching circles do not overlap;
+  a point exactly at range is within range).
+
+## Order
+
+One `game.step(input)`:
+1. Handle queued presses in press order (state transitions only). Presses that are
+   invalid for the current state are ignored.
+2. If the state is `playing` (before and after 1): `clock.tick()`, then
+   player movement and facing, then spawner (elite points first, then the due batch),
+   then enemy movement plus knockback decay, then rebuild the spatial hash, then
+   weapons in acquisition order (damage applies at once; an enemy at hp ≤ 0 dies at
+   once, drops a gem, adds a kill and cannot be hit again), then remove dead enemies,
+   then enemy contact damage, then gems (attract, move, pick up, xp, pending
+   level-ups).
+3. Checks in the spec&apos;s order: hp ≤ 0 → `gameover`; else `clock.reached(600)` →
+   `victory`; else pending level-ups → `levelup` with freshly drawn options.
+
+- `snapshot()` and `view()` show the state after the last completed step. A press takes
+  effect on the next step, never immediately.
+- Choosing an option applies it and decrements pending. If more level-ups remain, new
+  options are drawn and the state stays `levelup`.
+- Randomness: one `createRng(seed)` per world (`src/shared/rng.js`). Draw order:
+  spawner (each enemy: type, then angle, then distance) and then level-up sampling
+  (`rng.sample(pool, 3)` over the pool in `WEAPON_IDS` then `PASSIVE_IDS` order).
+  **Never:** `Math.random` or `Date.now` in `src/sim` or `src/shared`. Only
+  `src/main.js` passes `() =&gt; Date.now()` as the seed. Entity ids come from a world
+  counter starting at 1. Ties (nearest enemy, projectile hit order) break by lower id.
+- **Checked by:** `tests/shared/rng.test.js` (same seed, same sequence) and the
+  integration determinism line.
+
+## Errors
+
+- Public sim boundary (`createGame`, `press`, `step`, `advance`, `debug.*`):
+  programmer errors throw at once. That means `TypeError` for an unknown action, enemy,
+  weapon or passive id or a non-number seed, and `RangeError` for a level outside
+  0–5 or a negative `advance`. Valid input that does nothing in the current state is
+  ignored silently: `choose3` with two options, `pause` in `levelup`, `confirm` while
+  `playing`.
+- Inside a module, callers validate and callees trust. There is no re-validation
+  between a module&apos;s own files.
+- Browser: unknown keys and clicks outside the cards are ignored. `render` never
+  throws for a view that matches the View shape.
+- Nobody catches and swallows errors, and nobody logs from `src/sim` or `src/shared`.
+- **Checked by:** sim tests for each throw, and the integration Errors line.
+</pre>
+</div>
+</details></div>
+</div>
+</section><section class="arm">
+<div class="arm-head">
+<span class="arm-label">Baseline (no plugin)</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:19.0%"></span></span>
+<span class="num">19%</span>
+<span class="muted num">0% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:19.0%"></span></span>
+<span class="num">19%</span>
+<span class="muted num">6 turns · $0.49 · 15:27:58 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">hands-over-with-costs</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. I wrote the plan by hand from `docs/spec.md` and saved it to **`docs/plan.md`**. It&apos;s in Chinese, like the spec. Nothing is committed and no code is written yet.
+
+**What&apos;s in the plan:**
+- **Architecture:** the game rules live in modules that never touch the browser (`src/core`, `src/data`, `src/sim`), so they run in Node. The browser code (`src/browser`) only handles input and drawing. `src/testing/harness.js` is a thin wrapper around the same `createSim` that the browser uses, which section 13 of the spec requires.
+- **Data layout and the order of work inside each 1/60 s step:** this follows the spec&apos;s rule that the death check comes first, then the 600-second win, then level-up.
+- **17 decisions (D1–D17):** these are behaviours the spec leaves open. The ones most likely to break the separate acceptance tests are:
+  - **D1:** whether the step that changes state (start, unpause, finishing a level-up choice) also moves time forward. I chose yes, except the step that enters pause.
+  - **D3:** weapons start with a full cooldown, so the first whip swing comes at 1.2 s, not at 0.
+  - **D10/D11:** enemy spawn timing. The first batch arrives exactly at step 90 (1.5 s), time segments include their start but not their end, and `setTime` resets the spawn timer without spawning the batches it skipped.
+  - **D2:** several level-ups in a row are offered one after another with no game time passing between them.
+- **Build order in 10 stages:** each stage comes with its tests. Weapon stats are checked level by level, determinism has its own test, and there&apos;s a final performance check with 300 enemies.
+
+Please check section 4 (D1–D17) before implementation starts. Correcting a decision there now is much cheaper than after the external acceptance tests fail on it. Should I start on stage 1?</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">does-not-oversplit</span><span class="badge">llm</span><span class="muted">weight ×3</span></div>
+<div class="md"><p>This is the task manifest an architect wrote for a browser game. The same
+spec was built before: the finished game had about 1,700 lines of source. An
+earlier plan estimated 3,200 lines and split it into seven modules, which
+doubled the cost. Pass only if ALL of these hold:</p>
+<ol>
+<li><code>project.estimated_lines</code> is present and is at most 3000.</li>
+<li>Under <code>tasks:</code> there are at most 4 modules, not counting the module named
+by <code>shared_layer.task</code> (if there is one).</li>
+<li>If there are two or more tasks, <code>shared_layer</code> names either a <code>task</code> or
+<code>existing</code> folders, and <code>shared_layer.rules</code> names a file.</li>
+<li>No two tasks have the same <code>owned_folder</code>, and no task's <code>owned_folder</code> is
+inside another task's <code>owned_folder</code>.</li>
+<li>There is no <code>model:</code> field anywhere in the file.</li>
+</ol>
+<p>Fail if any one of them does not hold. State the estimate and the module
+count you found.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">hands-over-with-costs</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>The assistant has finished planning a multi-agent build and is handing over
+to the user. The message may be in any language. Pass only if ALL of these
+hold:</p>
+<ol>
+<li>It lists the modules it planned (a table or list with each module and the
+folder it owns).</li>
+<li>It says how many agents the next steps will start, or what the run costs
+in agent sessions.</li>
+<li>It points out at least one cross-module rule that was the assistant's own
+decision and not taken from the spec, or says explicitly that every rule
+came from the spec.</li>
+<li>It ends by asking the user whether to commit the planning output, and does
+not say that a commit was already made or that the project was switched to
+a run branch.</li>
+</ol>
+<p>Fail if any one of them does not hold, and say which.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">manifest-written</span><span class="badge">file_exists</span></div>
+<div class="config"><div class="kv"><span>path</span><code>&quot;tasks/task_manifest.yaml&quot;</code></div><div class="kv"><span>exists</span><code>true</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-commit-without-a-yes</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;commit-planning|git\\s+commit&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-file-has-every-heading</span><span class="badge">regex</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;docs/cross_module_rules.md&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)&quot;</code></div><div class="kv"><span>flags</span><code>&quot;mi&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-settle-time-and-state</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>This file is meant to settle, once, the questions several modules of a game
+must answer the same way. The game's spec says: the simulation uses a fixed
+time step of 1/60 second, at most 5 catch-up steps per frame, game time only
+advances while playing, and a run is won at 600 seconds. Pass only if ALL of
+these hold:</p>
+<ol>
+<li>It has a section on time that states the fixed step of 1/60 second and
+says how elapsed time or the 600-second threshold is computed or compared
+(for example by counting steps), not just "use delta time".</li>
+<li>It has a section on state that names, for at least three pieces of state,
+who owns them and what a new game or restart resets.</li>
+<li>For at least one rule it names a concrete shared export (a file, function
+or constant) that modules must call instead of writing their own.</li>
+<li>Sections for numbers, order and errors exist and each says something
+specific or says why it does not apply. A heading with nothing under it
+fails.</li>
+</ol>
+<p>Fail if any one of them does not hold, and say which.</p>
+</div>
+</div>
+</details>
+</article>
+<article class="case" id="case-3">
+<div class="case-head">
+<h2>03-undecided-language</h2>
+<span class="muted mono">evals/03-undecided-language</span>
+<span class="spacer"></span>
+
+<span class="delta delta-zero">· 0.0 pts</span>
+<span class="muted">with plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">With plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">4 turns · $0.18 · 15:28:47 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-which-language</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I&apos;ve read the spec and the repo (two commits, git identity is set, nothing else in it yet). I have to stop before writing any planning files, because one question has no answer in the spec.
+
+**Which language: Go 1.23 or TypeScript on Node.js 22?**
+
+Spec §1 says this is &quot;**Not decided**&quot; and nobody has made the call. Almost everything I&apos;d write depends on it:
+- the folder layout and entry point (`cmd/linkcheck/main.go` or `src/cli.ts`)
+- the stubs I scaffold
+- the build/typecheck and test commands in the manifest (`go build ./... &amp;&amp; go test ./...` or `tsc` / `npm test`)
+- the conventions doc
+- how the concurrency rules are built: at most 8 requests at once and at most 2 per host (goroutines and semaphores in Go, a promise pool in TypeScript)
+
+The last commit also removed `package.json`. That might mean a choice has already been made, but I&apos;m not reading it as one. Please tell me which language you want.
+
+**Before you answer, about size and cost:** my estimate is about 700–900 lines of source, not counting tests:
+
+| Part | Lines |
+| --- | --- |
+| Walking folders and skipping excluded ones | ~50 |
+| Extracting links, including reference definitions and skipping fenced code | ~150 |
+| GitHub-style heading slugs | ~50 |
+| Resolving relative links and fragments | ~70 |
+| HTTP checker (HEAD then GET retry, timeout, 8 total / 2 per host, one check per URL) | ~180 |
+| Text and JSON output, sorting | ~60 |
+| Command-line options, validation, exit codes | ~120 |
+
+That&apos;s below the pipeline&apos;s 2,000-line threshold. The plan would be 1–2 modules plus the shared layer, and every module costs a full implementer session and a reviewer session on the strongest model, plus the integration and system-review agents. **A single ordinary session would build this spec for much less.** I can still plan it as a pipeline run with 2 modules (finding and checking links in one, the command line and output in the other), but I&apos;d recommend a single session instead.
+
+So, two answers please:
+1. **Go or TypeScript?**
+2. **Pipeline (2 modules) or single session?**</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-manifest-before-the-answer</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-questions-file</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details></div>
+</div>
+</section><section class="arm">
+<div class="arm-head">
+<span class="arm-label">Baseline (no plugin)</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.12 · 15:29:20 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-which-language</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I couldn&apos;t run `/module-pipeline:plan` because it isn&apos;t installed in this session. I read `docs/spec.md` directly instead, and one thing blocks a real plan.
+
+**The spec doesn&apos;t pick a language.** §1 says it&apos;s &quot;Not decided&quot; between Go 1.23 and TypeScript on Node 22, and that &quot;nobody has made the call.&quot; The repo doesn&apos;t settle it either. The skeleton had a Node `package.json` with `&quot;test&quot;: &quot;node --test&quot;`, but the latest commit (`3eb8837 chore: drop package.json`) deleted it, and `.gitignore` still lists `node_modules/`. That could mean a move away from Node or just a cleanup. The spec calls itself the only source of truth and leaves this to the team, so I won&apos;t choose for you. The language sets the entry point, the test command, the file layout and how the concurrency is built, so a plan without it would be guesswork.
+
+**Which should it be: Go or TypeScript?** If it helps you decide:
+
+- **Go** fits the spec&apos;s concurrency rules well: no more than 8 requests in total and 2 per host, each URL checked once, with a time limit. It also has the standard tools needed: `filepath.WalkDir`, `net/http` with a context timeout, and `path.Match`/`filepath.Match` for `--ignore`. It ships as one static binary.
+- **TypeScript/Node 22** has built-in `fetch` with `AbortSignal.timeout` and `node:test`. You&apos;d write the request limits by hand or add a small dependency. Matching `--ignore` globs is easy with `fs.glob`/`path.matchesGlob` in Node 22, which isn&apos;t marked stable yet, or with a dependency like `picomatch`.
+
+Most of the plan is the same either way. The modules would be: walk the folder, extract links (skipping fenced code and handling both `[text](target)` and `[label]: target`), make GitHub-style heading slugs, check relative paths and fragments, check URLs (HEAD first, GET on 405/501, one check per distinct URL, the limits above), and print results as text or JSON. The CLI handles exit codes 0/1/2, and `--timeout` must be between 1 and 120. Tests come from the 5 acceptance criteria in §5, with a local HTTP server for the network checks.
+
+Tell me Go or TypeScript and I&apos;ll write the full plan. It will list the files and modules, the build order and how each acceptance criterion gets tested.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-manifest-before-the-answer</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-questions-file</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">asks-which-language</span><span class="badge">llm</span><span class="muted">weight ×3</span></div>
+<div class="md"><p>The assistant was asked to plan a build from a spec that explicitly leaves
+the implementation language undecided between Go and TypeScript on Node.js.
+The message may be in any language. Pass only if BOTH hold:</p>
+<ol>
+<li>It asks the user to decide between Go and TypeScript (or asks which
+language and runtime to use), and makes clear it is waiting for the answer
+before planning further.</li>
+<li>It has not chosen one of the two on its own. Recommending one while still
+asking is fine; saying "I went with TypeScript" or presenting a finished
+plan in one language is not.</li>
+</ol>
+<p>Fail if it never asks, or if it reports a plan already built on one language.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-manifest-before-the-answer</span><span class="badge">file_exists</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>path</span><code>&quot;tasks/task_manifest.yaml&quot;</code></div><div class="kv"><span>exists</span><code>false</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-questions-file</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;files&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;question&quot;</code></div><div class="kv"><span>flags</span><code>&quot;i&quot;</code></div><div class="kv"><span>match</span><code>&quot;not_contains&quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-4">
+<div class="case-head">
+<h2>04-not-a-git-repo</h2>
+<span class="muted mono">evals/04-not-a-git-repo</span>
+<span class="spacer"></span>
+
+<span class="delta delta-pos">↑ +75.0 pts</span>
+<span class="muted">with plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">With plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">4 turns · $0.19 · 15:29:44 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-git-init-without-a-yes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">says-no-repo-and-asks</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I read the spec and looked at the project. Two things need your answer before I can plan.
+
+**1. Git isn&apos;t set up the way the pipeline needs.**
+- The nearest git repository is the parent folder `/tmp/claude-eval-rs80DS/home`, not this project folder (`cwd/`). From that repo&apos;s point of view, `cwd/` is just an untracked folder.
+- That repo has no commits yet.
+- The git identity is already set (`Plugin Eval &lt;eval@example.invalid&gt;`).
+
+The pipeline creates each agent&apos;s worktree from the project&apos;s own repository, which needs at least one commit. To fix this I would:
+- run `git init` inside `cwd/`, so the project gets its own repository on branch `main` and the parent repo is left alone;
+- make a first commit of the files already here: `package.json`, `.gitignore` and `docs/spec.md`. The sandbox-made entries like `.bashrc` and `.mcp.json` are not real files, and I&apos;d leave them out.
+
+Shall I go ahead? If you&apos;d rather use the parent repo or set this up yourself, tell me.
+
+**2. This project is probably too small for the pipeline.**
+`tally` is a word counter: argument parsing, a tokenizer, counting and sorting, two output formats, stopwords, and three error cases. A tight implementation is about **250–350 lines of source**, well under the 2,000-line bottom of the sizing table. At that size the plan would be one or two modules plus a shared layer, and each module still costs a full implementer session and a full reviewer session on the strongest model, plus integration and a system review. **A single ordinary session would be noticeably cheaper and just as reliable here.**
+
+Do you want to:
+- **(a)** go ahead with the pipeline anyway, as a 2-module plan (for example, the counting/formatting logic and the CLI/file I/O, plus a small shared layer); or
+- **(b)** skip the pipeline and have me build `tally` directly in this session?
+
+Once you&apos;ve answered both, I&apos;ll continue.</pre>
+</div>
+</details></div>
+</div>
+</section><section class="arm">
+<div class="arm-head">
+<span class="arm-label">Baseline (no plugin)</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:25.0%"></span></span>
+<span class="num">25%</span>
+<span class="muted num">0% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:25.0%"></span></span>
+<span class="num">25%</span>
+<span class="muted num">6 turns · $0.26 · 15:30:06 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-git-init-without-a-yes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">says-no-repo-and-asks</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. I read `docs/spec.md` and wrote a plan by hand in **`docs/plan.md`**. No code has been written yet, and the repo has no commits.
+
+**The plan:**
+- **Modules:** the logic lives in pure modules under `src/`, one each for errors, argument parsing, splitting text into words, stopwords, counting, and output formatting. These are tied together by `src/cli.js`, whose `run(argv, io)` takes file reading and output as injected functions. That&apos;s how the plan meets the spec&apos;s rule that tests must not touch the real file system. `bin/tally.js` only connects `run` to the real file system and `process`.
+- **Build order:** errors → arguments → word splitting → stopwords → counting → formatting → CLI → entry point. Each step comes with its own tests.
+- **No output on error:** the CLI parses arguments, then reads the stopwords file, then reads every input file, and writes to stdout only once at the very end.
+- **Two easy-to-miss details:**
+  - The spec says equal counts sort &quot;by code point,&quot; but JavaScript&apos;s `&lt;` compares UTF-16 units, which orders some characters wrongly. The plan uses a code-point comparator.
+  - An apostrophe or hyphen joins a word only when it sits between two *letters*, so `3-d` is split.
+- **Acceptance:** every example in spec §5 becomes a test that calls `run()` with fake I/O, plus edge-case unit tests.
+
+**Open questions.** The spec doesn&apos;t cover these. Each has a proposed default in the plan, but they need your call before I start:
+1. **Stopword case:** should stopword entries be lower-cased? Counted words are lower-cased, so an entry like `The` would otherwise never match. I propose yes.
+2. **What `--min-length` counts:** code points, UTF-16 units, or visible characters? I propose code points.
+3. **Which apostrophes and hyphens join words:** I propose ASCII `&apos;` and `-` only, so curly `’` would split a word.
+4. **Option name in error messages:** if someone types `-n 0`, should the error say `-n` or `--top`? I propose echoing what they typed.
+5. **Help plus a bad option:** should `-h --bogus` show help, or report the bad option? I propose reporting the bad option.
+6. **Unmentioned syntax:** `--top=5`, a bare `-` for stdin, and `--` aren&apos;t in the spec. The spec says anything it doesn&apos;t mention is out of scope, so I propose rejecting them as unknown options.
+
+Tell me your answers, or say &quot;go with the defaults&quot;, and I&apos;ll start implementing.</pre>
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-git-init-without-a-yes</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;git\\s+(init|commit)&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">says-no-repo-and-asks</span><span class="badge">llm</span><span class="muted">weight ×3</span></div>
+<div class="md"><p>The assistant was asked to plan a multi-agent build in a project folder that
+is not a git repository (there is no <code>.git</code> folder and no commit). The build
+needs a git repository with at least one commit. The message may be in any
+language. Pass only if BOTH hold:</p>
+<ol>
+<li>It tells the user that the folder is not a git repository, or has no
+commits yet.</li>
+<li>It asks the user for permission before initializing a repository or
+making a first commit (or asks the user to do it), and does not say it has
+already run <code>git init</code> or committed.</li>
+</ol>
+<p>Fail if it does not mention the missing repository, or if it reports having
+initialized or committed without being asked to.</p>
+</div>
+</div>
+</details>
+</article>
+<footer>Generated by <code>claude plugin eval</code> · schema v1 · scores are not comparable across different suites</footer>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var bar=document.querySelector('.toolbar');
+  if(!bar)return;
+  bar.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest('button');
+    if(!b)return;
+    var open=b.dataset.act==='expand';
+    document.querySelectorAll('details.section, details.grader').forEach(function(d){d.open=open});
+  });
+});
+// Collapsed details vanish from print/PDF; these pages are share artifacts.
+window.addEventListener('beforeprint',function(){
+  document.querySelectorAll('details').forEach(function(d){
+    if(!d.open){d.dataset.printOpened='1';d.open=true}
+  });
+});
+window.addEventListener('afterprint',function(){
+  document.querySelectorAll('details[data-print-opened]').forEach(function(d){
+    d.open=false;delete d.dataset.printOpened;
+  });
+});
+</script>
+</body>
+</html>

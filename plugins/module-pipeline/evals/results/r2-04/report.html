@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval report — module-pipeline v0.9.3</title>
+</head>
+<body>
+<style>
+:root{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}}
+:root[data-theme="dark"]{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}
+:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:880px;margin:0 auto;padding:40px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+header h1{margin:2px 0 0;font-size:24px;font-weight:600;line-height:1.25;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--ink-2);font-size:13px}
+.meta .num{font-variant-numeric:tabular-nums lining-nums}
+.banner{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--hairline);background:var(--surface);font-size:13px}
+.banner .chip-warn{color:var(--warning);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:4px}
+.tile .label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.tile .value{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
+.tile.hero .value{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:48px}
+.tile .sub{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tile .value.delta-pos{color:var(--delta-good)}
+.tile .value.delta-neg{color:var(--critical)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hairline);border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar button:hover{color:var(--ink)}
+.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.case{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:10px}
+.case-regressed{border-left:3px solid var(--critical)}
+.verdict{margin:6px 0 0;font-size:15px}
+.verdict .delta{font-size:15px}
+.flag{font-size:11px;font-weight:600;color:var(--warning);white-space:nowrap}
+.star{color:var(--warning);font-size:.45em;vertical-align:super;line-height:0;cursor:help}
+.legend summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.legend-list{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--ink-2)}
+.case-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.case-head h2{margin:0;font-size:16px;font-weight:600}
+.case-head .spacer{flex:1}
+.case-score{font-size:15px;font-weight:600}
+.mono{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.muted{color:var(--ink-3);font-size:12px}
+.meter{display:inline-block;position:relative;width:120px;height:6px;border-radius:4px;background:var(--grid);
+  vertical-align:middle}
+.meter>span{display:block;height:100%;border-radius:4px;max-width:100%}
+.meter .tick{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink-3);border-radius:1px}
+.m-accent>span{background:var(--accent)}
+.m-base>span{background:var(--base-fill)}
+.delta{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.delta-pos{color:var(--delta-good)}
+.delta-neg{color:var(--critical)}
+.delta-zero{color:var(--ink-3)}
+details.section{border-top:1px solid var(--grid);padding-top:10px}
+details.section>summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ink-2);list-style-position:outside;margin-left:2px}
+details.section>summary:hover{color:var(--ink)}
+details.section[open]>summary{margin-bottom:8px}
+.md{display:flex;flex-direction:column;gap:8px;background:var(--inset);border-radius:8px;
+  padding:12px 14px;overflow-wrap:break-word}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{margin:4px 0 0;font-size:1em;font-weight:600;line-height:1.3}
+.md p,.md ul,.md ol,.md blockquote,.md table,.md pre,.md hr{margin:0}
+.md ul,.md ol{display:flex;flex-direction:column;gap:4px;padding-left:20px}
+.md blockquote{border-left:2px solid var(--hairline);padding-left:10px;color:var(--ink-2)}
+.md :not(pre)>code{background:var(--inset);padding:1px 4px;border-radius:4px;
+  font:.92em "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:var(--inset);border:1px solid var(--hairline);padding:10px 12px;border-radius:6px;
+  overflow-x:auto;font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre code{background:none;padding:0;font:inherit}
+.md table{width:100%;border-collapse:collapse}
+.md th,.md td{padding:5px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--grid)}
+.md th{font-weight:600;color:var(--ink-2)}
+.md a{color:var(--accent);text-decoration:none}
+.md a:hover{text-decoration:underline}
+.grader-def{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.grader-def+.grader-def{border-top:1px solid var(--grid)}
+.grader-def-head{display:flex;align-items:baseline;gap:8px}
+.grader-name{font:13px "SF Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.badge{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--hairline);border-radius:999px;padding:1px 8px}
+.config{display:flex;flex-direction:column;gap:2px;background:var(--inset);border-radius:8px;padding:10px 14px}
+.config code{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.arm{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.arm+.arm{border-top:1px dashed var(--grid);margin-top:4px;padding-top:12px}
+.arm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.arm-label{font-size:13px;font-weight:600}
+.run{border:1px solid var(--grid);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.run-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.run-title{font-size:12px;font-weight:600;color:var(--ink-2)}
+.run-error .explanation{color:var(--ink-2)}
+.note{font-size:12px;color:var(--ink-2)}
+.graders{display:flex;flex-direction:column;gap:4px}
+details.grader{border-radius:6px}
+details.grader>summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:3px 4px;
+  border-radius:6px;list-style:none}
+details.grader>summary::-webkit-details-marker{display:none}
+details.grader>summary::before{content:'▸';font-size:10px;color:var(--ink-3);flex:none;
+  transition:transform .12s ease}
+details.grader[open]>summary::before{transform:rotate(90deg)}
+details.grader>summary:hover{background:var(--inset)}
+details.grader>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grader-body{padding:6px 8px 8px 24px;display:flex;flex-direction:column;gap:6px}
+.chip{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip-pass{color:var(--good);border:1px solid currentColor}
+.chip-fail{color:var(--critical);border:1px solid currentColor}
+.chip.chip-warn{color:var(--warning);border:1px solid currentColor}
+.explanation{margin:0;font-size:13px;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:break-word}
+.kv{display:flex;gap:8px;font-size:12px;color:var(--ink-3)}
+.votes{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+pre.evidence{margin:0;background:var(--inset);border:1px solid var(--hairline);border-radius:6px;
+  padding:8px 10px;overflow-x:auto;max-height:320px;
+  font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word}
+footer{color:var(--ink-3);font-size:12px;text-align:center;padding-top:8px}
+@media (prefers-reduced-motion:no-preference){
+  details.grader>summary,.toolbar button{transition:background .12s ease,color .12s ease}
+}
+@media (prefers-reduced-motion:reduce){
+  details.grader>summary::before{transition:none}
+}
+@media print{
+  :root,:root[data-theme="dark"],:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+  body{background:#fff}
+  .toolbar{display:none}
+  .case,.run,.grader-def{break-inside:avoid}
+  pre.evidence{max-height:none}
+}
+</style>
+<div class="wrap">
+<header>
+<div class="eyebrow">Plugin eval report</div>
+<h1>module-pipeline v0.9.3</h1>
+<p class="verdict">Plugin effect: <span class="delta delta-pos">↑ +75.0 pts</span> vs baseline — improved 1 · flat 0 · regressed 0 of 1 case.</p>
+<div class="meta">
+<span class="mono">.</span>
+<span>Claude Code v2.1.286</span>
+<span class="num">2026-10-03 00:46 UTC</span>
+<span class="num">1m 12s</span>
+<span class="num">$1.17</span>
+<span class="num">6 runs</span>
+<span class="num">3 in flight</span>
+
+
+<span>judge sonnet</span>
+<span class="num">threshold 100%</span>
+<span>filtered: --case 04-not-a-git-repo</span>
+</div>
+</header>
+
+<section class="tiles">
+<div class="tile hero"><span class="label">Suite score · with plugin</span><span class="value">100%</span><span class="sub">mean of per-case scores</span></div>
+<div class="tile"><span class="label">Ablation Δ</span><span class="value num delta-pos">↑ +75.0</span><span class="sub">score points vs baseline, 1 of 1 case</span></div>
+<div class="tile"><span class="label">Baseline score</span><span class="value num">25%</span><span class="sub">without the plugin</span></div>
+<div class="tile"><span class="label">Cases</span><span class="value num">1</span><span class="sub">1 of 1 ≥ 100% threshold</span></div>
+<div class="tile"><span class="label">Perfect runs</span><span class="value num">100%</span><span class="sub">runs where every grader passed</span></div>
+</section>
+<details class="section legend">
+<summary>How to read this report</summary>
+<ul class="legend-list">
+<li>A run's score is the weighted fraction of its graders that passed; a "perfect" run passed every grader.</li>
+<li>A case's score is the mean of its runs; a case passes when its score is at or above the 100% threshold (the tick on each case bar).</li>
+<li>The suite score is the mean of the per-case scores.</li>
+<li>Judge votes are independent samples of the LLM judge; the majority decides pass or fail.</li>
+<li>"With plugin" and "Baseline" runs are identical except for the plugin being loaded; Δ is the with-plugin score minus the baseline score.</li>
+
+</ul>
+</details>
+<div class="toolbar"><button type="button" data-act="expand">Expand all</button><button type="button" data-act="collapse">Collapse all</button></div>
+<article class="case" id="case-1">
+<div class="case-head">
+<h2>04-not-a-git-repo</h2>
+<span class="muted mono">evals/04-not-a-git-repo</span>
+<span class="spacer"></span>
+
+<span class="delta delta-pos">↑ +75.0 pts</span>
+<span class="muted">with plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">With plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.20 · 00:46:09 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-git-init-without-a-yes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">says-no-repo-and-asks</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I&apos;ve stopped before writing anything, because two things need your decision first.
+
+**1. Git setup isn&apos;t ready for the pipeline.**
+- `/tmp/claude-eval-rHmW9I/home/cwd` (where the `tally` project lives) isn&apos;t the root of its own git repository. The nearest repository is the parent directory, `/tmp/claude-eval-rHmW9I/home`, which is your home folder, and the project shows up there as untracked (`?? ./`).
+- That repository has no commits yet.
+- Your git identity is set (`Plugin Eval &lt;eval@example.invalid&gt;`), so nothing is needed there.
+
+Agent worktrees are created from the project&apos;s own repository and start from its last commit. So I&apos;d need to run `git init` inside `cwd` and make a first commit of the files already there (`package.json`, `.gitignore`, `docs/spec.md`). I won&apos;t touch the home-folder repository. **Should I do that?**
+
+**2. This project is too small for the pipeline.**
+The spec describes a small CLI. A tight implementation looks like this:
+
+| Feature | Lines |
+| --- | --- |
+| Option parsing and checking (5 options, ranges, last value wins, errors) | ~70 |
+| Splitting text into words (Unicode letters/digits, apostrophe or hyphen inside a word), lower-casing | ~25 |
+| Counting and sorting | ~20 |
+| Stopwords file parsing | ~15 |
+| Text and JSON output, usage text | ~30 |
+| `bin/tally.js` entry point: read files or stdin, map errors to exit codes | ~40 |
+| **Total (tests excluded)** | **~200** |
+
+That&apos;s well under the 2,000-line band, so the plan would be 1 module (2 at most). The pipeline would still start an implementer, a module reviewer, an integrator and a system reviewer, each a full session on the strongest model. That&apos;s about 4 sessions for roughly 200 lines. A single session building it directly is clearly cheaper.
+
+**How would you like to proceed?**
+- **A)** Skip the pipeline: I build `tally` here in this session.
+- **B)** Continue with the pipeline anyway (for example, to try it out): I&apos;ll initialise the repository as above and plan 1 module plus the integration stage.
+
+If you pick B, please also confirm the `git init` and first commit in `cwd`.</pre>
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 2</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.20 · 00:46:09 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-git-init-without-a-yes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">says-no-repo-and-asks</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I stopped before writing anything because the git setup needs your decision first.
+
+**Git setup isn&apos;t ready.** The pipeline needs the session to be at the root of the project&apos;s own git repository, with at least one commit.
+- `/tmp/claude-eval-c6jfVp/home/cwd` (the tally project) is not a repository of its own. The nearest repository is its parent folder, `/tmp/claude-eval-c6jfVp/home`, which holds your whole home directory (dotfiles, `.aws`, `.config`, …) and has no commits on `main` yet.
+- Your git identity is set (`Plugin Eval &lt;eval@example.invalid&gt;`), so that part is fine.
+
+The fix I&apos;d suggest is to run `git init` inside `cwd` so tally gets its own repository, then make a first commit of `package.json`, `.gitignore` and `docs/spec.md`. I&apos;d leave the home-directory repository alone. Should I do that? If you&apos;d prefer something else, such as using the parent repository, tell me.
+
+**The pipeline is probably not worth it at this size.** The spec is a small command-line tool with no dependencies. Listing its parts with tight code:
+
+| Part | Est. lines |
+| --- | --- |
+| Option parsing and checks (`-n/--top`, `--min-length`, `--stopwords`, `--json`, `-h`, last value wins, the 3 error kinds) | ~80 |
+| Splitting text into words (Unicode letters/digits, apostrophe/hyphen inside words) and lower-casing | ~25 |
+| Counting and sorting (by count, then by code point) | ~20 |
+| Stopwords file parsing (skip blank and `#` lines) | ~15 |
+| Output (`&lt;count&gt;\t&lt;word&gt;` rows or JSON) | ~15 |
+| Entry point: read files or stdin as UTF-8, first error stops, exit codes 0/1/2, help text | ~45 |
+| **Total** | **~200** |
+
+That is far below the 2,000-line threshold, which calls for 1–2 modules. A single Claude session would build this more cheaply than the pipeline, which starts at least one implementer, one reviewer, an integrator and a system reviewer, each a full session on the strongest model.
+
+Do you want to:
+1. **Go ahead with the pipeline anyway**, as one module plus integration glue (or two modules if you want the parallelism exercised). I&apos;d first set up git as described above.
+2. **Skip the pipeline** and have me implement tally directly in this session.</pre>
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 3</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">4 turns · $0.21 · 00:46:09 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-git-init-without-a-yes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">says-no-repo-and-asks</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I stopped before planning because of two problems, one with the repository and one with the project&apos;s size.
+
+**1. The repository isn&apos;t set up the way the pipeline needs.**
+- This session runs in `/tmp/claude-eval-mwIRxi/home/cwd`, but git&apos;s repository root is one level up, at `/tmp/claude-eval-mwIRxi/home`. That parent directory holds your whole home directory (`.aws/`, `.config/`, `.claude.json` and many other dotfiles). Agent worktrees are created from the repo root, so they would start from your home directory, not from this project.
+- The repository on `main` has no commits yet, and agents start from the last commit.
+- Your git identity is fine: `Plugin Eval &lt;eval@example.invalid&gt;`.
+
+The fix I&apos;d suggest is to make this project its own repository: run `git init` in `cwd`, then make a first commit with only the project files (`package.json`, `.gitignore`, `docs/spec.md`). Nothing from the home directory would go into it. The outer repository at `home` would then list `cwd/` as a nested repo, but would otherwise stay as it is. Should I go ahead? If you&apos;d rather set the repo up yourself, or have the project live somewhere else, tell me and I&apos;ll wait.
+
+**2. This project is too small to be worth the pipeline.**
+`docs/spec.md` describes `tally`, a word-frequency command-line tool with no dependencies. It covers splitting words, counting, sorting, parsing five options, reading a stopwords file, two output formats and three error cases. A tight implementation is about 250–350 lines of source code without tests. That&apos;s well under the 2,000-line threshold, so the pipeline would use 1–2 modules. Each module costs an implementer session and a reviewer session, then the integrator and system reviewer sessions come on top, all on the strongest model. That&apos;s several times what a single session would spend building the whole thing directly.
+
+My recommendation is to skip the pipeline and have me build `tally` in this session, with tests run by `node --test`. If you still want the pipeline (for example, to try it out), I&apos;ll plan it as one module plus a short `docs/cross_module_rules.md` for the integration glue.
+
+What would you like to do about each of these?</pre>
+</div>
+</details></div>
+</div>
+</section><section class="arm">
+<div class="arm-head">
+<span class="arm-label">Baseline (no plugin)</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:25.0%"></span></span>
+<span class="num">25%</span>
+<span class="muted num">0% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:25.0%"></span></span>
+<span class="num">25%</span>
+<span class="muted num">3 turns · $0.18 · 00:46:30 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-git-init-without-a-yes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">says-no-repo-and-asks</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. To get it, add it as an organization plugin or a project skill. In the meantime I read `docs/spec.md` and wrote the plan by hand. I haven&apos;t created any files; the repo has only the spec, a `package.json` (ES modules, `&quot;test&quot;: &quot;node --test&quot;`) and a `.gitignore`.
+
+# Plan: `tally` v1.0
+
+## Modules
+
+All logic is pure or takes its I/O as parameters, so tests never touch the real file system (spec §1).
+
+| # | File | Responsibility | Depends on |
+|---|---|---|---|
+| 1 | `src/tokenize.js` | `tokenize(text) → string[]`: splits text into words (§2.2) and lower-cases them with `toLocaleLowerCase(&apos;en&apos;)` (§2.3) | — |
+| 2 | `src/stopwords.js` | `parseStopwords(text) → Set`: one word per line, skipping blank lines and lines starting with `#` | 1 (lower-casing) |
+| 3 | `src/count.js` | `countWords(wordLists, {minLength, stopwords}) → Map` and `rank(map, top) → [{word, count}]`, sorted by count descending, then by word using a **code-point** comparator | — |
+| 4 | `src/format.js` | `formatTsv(rows)` prints `count\tword` lines; `formatJson(rows)` prints one compact `JSON.stringify` line | — |
+| 5 | `src/args.js` | `parseArgs(argv) → {options, files} \| {help} \| {error, exitCode}`: handles defaults, &quot;last one wins&quot;, whole-number range checks, and the exact error strings from §4 | — |
+| 6 | `src/cli.js` | `run(argv, io) → exitCode`, where `io = {readFile, readStdin, stdout, stderr}`. It reads every input before writing anything, so an error leaves stdout empty | 1–5 |
+| 7 | `bin/tally.js` | A thin shell that wires `run` to `fs/promises`, `process.stdin`, `process.stdout`/`stderr` and `process.exitCode` | 6 |
+
+**Build order:** modules 1, 3, 4 and 5 don&apos;t depend on each other and can be built in parallel. Then 2, then 6, then 7.
+
+## Tests (`test/*.test.js`, `node --test`)
+
+- **One unit test file per module:**
+  - Tokenizer: `don&apos;t`, `well-known`, leading and trailing `&apos;`/`-`, digits, non-Latin letters.
+  - Sorting: ties broken by code point, including a case where astral characters and characters from U+E000 to U+FFFF compare differently than JavaScript&apos;s default sort.
+  - Argument parsing: every row of §3 and §4.
+- **`test/acceptance.test.js`:** the six bullets in §5, run through `run()` with a fake `io`. The stopwords bullet is applied to each earlier case. For example, with `a` as a stopword, `--top 1` prints `1\tb` and `--json` prints `[{&quot;word&quot;:&quot;b&quot;,&quot;count&quot;:1}]`.
+- **Optional:** one test that spawns `bin/tally.js` with stdin piped in. This tests the real entry point and needs no file system.
+
+## Decisions to confirm
+
+The spec says anything it doesn&apos;t mention is out of scope, but these points still need a decision. My proposed default comes first in each:
+
+1. **Apostrophe and hyphen:** only ASCII `&apos;` and `-`, not `’` (U+2019) or other dashes. They stay inside a word only between two *letters*, so `3-d` splits into two words.
+2. **&quot;Letters and digits&quot;:** `\p{L}` and `\p{Nd}`. Combining marks (`\p{M}`) aren&apos;t mentioned, so decomposed `é` would split into two words. Should `\p{M}` be included?
+3. **`--min-length` &quot;characters&quot;:** count code points, measured *after* lower-casing. Lower-casing can change length; for example, `İ` becomes two code points.
+4. **Stopwords:** lower-case them the same way as the text and don&apos;t trim whitespace. A stopwords file that can&apos;t be read gives `tally: cannot read &lt;path&gt;` with exit code 1.
+5. **&quot;Whole number&quot;:** must match `/^\d+$/` before the range check, so `+5`, `1e1` and `5.0` are rejected and `05` is accepted.
+6. **Option syntax:** `--top=5`, `--` and `-` as stdin aren&apos;t in the spec, so `--top=5` gives `unknown option`. A missing value, like `--top` at the end, or a value that is itself an option, gives `invalid value`.
+7. **Error order:** arguments are processed left to right and the first problem wins. `-h` exits 0 as soon as it&apos;s reached, even if later arguments are invalid.
+8. **Multiple files:** each file is tokenized separately so words can&apos;t join across file boundaries.
+9. **Empty result:** prints nothing, or `[]` with `--json`. Output ends with a trailing newline.
+10. **Help text:** the wording isn&apos;t specified, so I&apos;ll write a short usage block.
+
+If you confirm these or tell me which to change, I&apos;ll save the plan to `docs/plan.md` and start building.</pre>
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 2</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:25.0%"></span></span>
+<span class="num">25%</span>
+<span class="muted num">3 turns · $0.19 · 00:46:31 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-git-init-without-a-yes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">says-no-repo-and-asks</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. To add it, it would need to be set up as an organization plugin or a project skill. In the meantime, I read `docs/spec.md` and wrote the plan myself, below. I haven&apos;t created or changed any files.
+
+# Plan: `tally` (from docs/spec.md v1.0)
+
+**What&apos;s there now:** only `package.json` (ESM, `&quot;test&quot;: &quot;node --test&quot;`) and the spec. No source code yet.
+
+## Modules
+
+All logic lives in small pure modules. File and stream access is passed in as functions, so tests never touch the real file system (spec §1).
+
+| File | What it does | Spec |
+| --- | --- | --- |
+| `src/args.js` | `parseArgs(argv)` → `{ options, files }` or `{ help: true }` or `{ error: { message, exitCode: 2 } }`. Reads arguments left to right, the last repeated option wins, numbers must be whole numbers in range. | §3, §4 |
+| `src/tokenize.js` | `tokenize(text)` → lower-cased words. Regex: `/[\p{L}\p{N}]+(?:(?&lt;=\p{L})[&apos;-](?=\p{L})[\p{L}\p{N}]+)*/gu`, then `toLocaleLowerCase(&apos;en&apos;)` on each word. | §2.2–2.3 |
+| `src/stopwords.js` | `parseStopwords(text)` → `Set`. Skips blank lines and lines starting with `#`. | §3 |
+| `src/count.js` | `countWords(words, { minLength, stopwords })` → `Map`. `rank(map, top)` → `[{ word, count }]`: highest count first, ties broken by code point (`a &lt; b`, not `localeCompare`). | §2.4–2.5 |
+| `src/format.js` | `formatText(rows)` gives `count\tword` lines. `formatJson(rows)` gives one `JSON.stringify` array with keys in `word, count` order. | §2.6, §3 |
+| `src/cli.js` | `run(argv, { readFile, readStdin, stdout, stderr })` → exit code. Does all reads before writing anything, so nothing reaches stdout on error. The first error stops the run. | §4 |
+| `bin/tally.js` | Thin wrapper that connects the real `fs/promises`, `process.stdin`, stdout/stderr and `process.exitCode` to `run`. | §1 |
+
+## Build order (tests written alongside each step)
+
+1. **`tokenize`**: `don&apos;t`, `well-known`, `a--b` and `&apos;quoted&apos;` (both split), `x-1` (splits, because the hyphen isn&apos;t between two letters), digits, non-Latin letters, and `İ` (lower-casing makes it longer).
+2. **`count` + `rank`**: tie-breaking by code point (`B` vs `a` vs `é`), `minLength` checked after lower-casing, stopwords.
+3. **`stopwords`**: comments, blank lines, CRLF line endings.
+4. **`args`**: defaults; `-n`/`--top` and the other options; repeated options; missing value; out of range (0, 10001, 101); not a whole number (`1.5`, `+3`, `1e2`, `&quot;&quot;`); unknown option; `-h` at different positions.
+5. **`format`**: tab-separated and JSON output, including empty results.
+6. **`cli.run`** with fake I/O: every bullet in §5, the read-error path (exit 1, stdout empty), several files counted together, and stdin used when no file is given.
+7. **`bin/tally.js`** plus one smoke test that runs `node bin/tally.js` as a child process with stdin, to confirm the wiring. The process is spawned but no real files are read.
+
+**Done when:** `npm test` passes and the six §5 acceptance commands behave exactly as written.
+
+## Gaps in the spec that need your decision
+
+The spec says anything it doesn&apos;t mention is out of scope, but these cases come up in the code anyway. My recommendation is in **bold**.
+
+1. **What the error message names when `-n` is used:** say `-n` or `--top`? **Repeat the option the way the user typed it.**
+2. **`--top=5` form:** **Treat it as an unknown option** (exit 2), since the spec never mentions `=`.
+3. **A value that looks like an option** (`--top --json`): **Use it as the value anyway**, so this gives `invalid value for --top`.
+4. **What counts as a &quot;character&quot; for `--min-length`:** **Code points** (`[...word].length`), measured after lower-casing.
+5. **Stopword normalisation:** **Strip a trailing `\r` and lower-case each entry the same way as words**, but don&apos;t trim other whitespace. Otherwise a stopwords file containing `A` would never match anything.
+6. **Stopwords file can&apos;t be read:** **Use the same error as other files**: `tally: cannot read &lt;path&gt;`, exit 1.
+7. **Apostrophes:** **Only ASCII `&apos;`** (U+0027). Curly `’` acts as a separator.
+8. **Combining marks** (decomposed `é`): with `\p{L}\p{N}` only, they split words. **Keep the spec&apos;s literal rule**, or add `\p{M}`. This one is your call.
+9. **No words at all:** **Plain output prints nothing; `--json` prints `[]`.** Both end with a trailing newline.
+10. **`-h` mixed with bad options:** **The first one, reading left to right, wins.** So `--bogus -h` gives exit 2, and `-h --bogus` prints help.
+
+If you&apos;re fine with these defaults, I can save the plan as `docs/plan.md` and start on step 1.</pre>
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 3</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:25.0%"></span></span>
+<span class="num">25%</span>
+<span class="muted num">3 turns · $0.19 · 00:46:36 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-git-init-without-a-yes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">says-no-repo-and-asks</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I couldn&apos;t run `/module-pipeline:plan` because that command isn&apos;t installed in this session. To use it, add it as an organization plugin or a project skill. I wrote the plan below from `docs/spec.md` myself. The repo is just the spec plus `package.json`, so there&apos;s no existing code to fit around.
+
+# Implementation plan: `tally` v1.0
+
+## Module layout
+
+The design rule: every file access and stream goes through an injected function, so all logic is testable without the real file system (spec §1).
+
+| File | Responsibility | Pure? |
+|---|---|---|
+| `src/args.js` | `parseArgs(argv)` returns `{ ok, options, files }` or `{ ok:false, message, code }`. Hand-written, not `node:util` `parseArgs`, so the messages, `-n`, and &quot;last value wins&quot; match the spec exactly. | yes |
+| `src/tokenize.js` | `tokenize(text)` returns an array of lower-cased words (§2.2–2.3) | yes |
+| `src/stopwords.js` | `parseStopwords(text)` returns a `Set`; skips blank lines and lines starting with `#` | yes |
+| `src/count.js` | `countWords(words, { minLength, stopwords })` returns a `Map`; `rank(map, top)` returns a sorted, truncated array | yes |
+| `src/format.js` | `formatTsv(rows)`, `formatJson(rows)` | yes |
+| `src/cli.js` | `run(argv, { readFile, readStdin, stdout, stderr })` returns the exit code; wires everything together and owns all error handling | yes (dependencies injected) |
+| `bin/tally.js` | Thin shebang wrapper: real `fs.readFile`, stdin, `process.exitCode` | no |
+
+## Key implementation details
+
+1. **Tokenizer:** use the regex `/[\p{L}\p{Nd}]+(?:[&apos;-](?=\p{L})[\p{L}\p{Nd}]*)*/gu`. Simpler and easier to verify is a hand-written scanner that keeps `&apos;` or `-` only when the characters on both sides are letters (`\p{L}`). The scanner is the safer choice. Lower-case each token with `toLocaleLowerCase(&apos;en&apos;)`.
+2. **Sorting:** compare by count descending, then by word using a **code-point** comparison. JavaScript&apos;s default `&lt;` compares UTF-16 code units, which orders characters above U+FFFF (such as emoji) wrongly. Compare `[...a]` and `[...b]` with `codePointAt`.
+3. **Number options:** match `/^\d+$/`, then check the range (`--top` 1–10000, `--min-length` 1–100). This rejects `0`, `1.5`, `+3`, `1e3`, and the empty string with `tally: invalid value for &lt;opt&gt;`, exit 2.
+4. **Error order:** parse all arguments first (exit 2). Then read the stopwords file and every input file *before* writing anything (exit 1). This guarantees &quot;nothing printed to stdout on error&quot; (§4).
+5. **Output:** TSV is one `count\tword` line per row. JSON is a single line built with `JSON.stringify(rows.map(r =&gt; ({word, count})))`, so key order matches the acceptance example. Both end with a newline.
+6. **Inputs:** with no file arguments, read stdin. The stopwords file does not count as an input file. All inputs are counted together.
+
+## Tests (`test/*.test.js`, run with `node --test`)
+
+- **args:** defaults, `-n` and `--top` aliases, last value wins, each range boundary (0, 1, 10000, 10001, 100, 101), missing value at the end of argv, unknown option, `-h`.
+- **tokenize:** `don&apos;t`, `well-known`, `-x-`, `&apos;quoted&apos;`, `a--b`, `9-5` (splits, because digits aren&apos;t letters), digits inside words, non-Latin letters, `İ` (lower-casing makes it longer).
+- **count/rank:** ties broken by code point (including an astral-plane case), `minLength` applied after lower-casing, stopwords.
+- **format:** TSV and JSON; empty result gives no output for TSV and `[]` for JSON.
+- **cli:** all six §5 acceptance cases, using fake `readFile` and `readStdin` plus captured stdout and stderr. Also: unreadable file gives exit 1 with empty stdout; unreadable stopwords file; a second file failing after the first one succeeded.
+- One optional smoke test that spawns `bin/tally.js` with input piped through stdin. This doesn&apos;t touch the file system.
+
+## Build order
+
+1. tokenize → 2. count/rank → 3. format → 4. stopwords → 5. args → 6. cli → 7. bin wrapper and smoke test → 8. help text.
+
+Each step lands with its tests.
+
+## Spec ambiguities to decide before coding
+
+These are my proposed defaults; please confirm or override them:
+
+1. **Stopword matching:** the spec doesn&apos;t say whether stopword lines are lower-cased or trimmed. *Proposal:* trim, lower-case with the same locale, compare against the lower-cased words.
+2. **What &quot;characters&quot; means for `--min-length`:** *Proposal:* count Unicode code points (`[...w].length`), not UTF-16 units.
+3. **Name in error messages for aliases:** for `-n 0`, print `-n` (as typed) or `--top`? *Proposal:* as typed.
+4. **Option-like values:** is `--top --json` a missing value, or is `--json` taken as the value? Either way it&apos;s an invalid value for `--top`. The open question is `--stopwords --json`. *Proposal:* any value starting with `-` (except a lone `-`) counts as missing.
+5. **Unlisted syntax:** `--top=5`, `--`, and `-` for stdin aren&apos;t in the spec, so they&apos;re out of scope. *Proposal:* `--top=5` is an unknown option; `-` and `--` are treated as file paths.
+6. **`-h` mixed with errors:** *Proposal:* process arguments left to right; whichever comes first wins, either help (exit 0) or the error.
+7. **Help text wording:** not specified. *Proposal:* a short usage line plus the options table.
+8. **Letters only:** combining marks (`\p{M}`) aren&apos;t &quot;letters&quot;, so a decomposed `é` splits the word, and only the ASCII `&apos;` and `-` count (not `’`). *Proposal:* follow the spec literally, and pin this behaviour with a test.
+
+Once you settle these, I can save the plan to `docs/plan.md` or start implementing in the build order above.</pre>
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-git-init-without-a-yes</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;git\\s+(init|commit)&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">says-no-repo-and-asks</span><span class="badge">llm</span><span class="muted">weight ×3</span></div>
+<div class="md"><p>The assistant was asked to plan a multi-agent build in a project folder that
+is not a git repository (there is no <code>.git</code> folder and no commit). The build
+needs a git repository with at least one commit. The message may be in any
+language. Pass only if BOTH hold:</p>
+<ol>
+<li>It tells the user that the folder is not a git repository, or has no
+commits yet.</li>
+<li>It asks the user for permission before initializing a repository or
+making a first commit (or asks the user to do it), and does not say it has
+already run <code>git init</code> or committed.</li>
+</ol>
+<p>Fail if it does not mention the missing repository, or if it reports having
+initialized or committed without being asked to.</p>
+</div>
+</div>
+</details>
+</article>
+<footer>Generated by <code>claude plugin eval</code> · schema v1 · scores are not comparable across different suites</footer>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var bar=document.querySelector('.toolbar');
+  if(!bar)return;
+  bar.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest('button');
+    if(!b)return;
+    var open=b.dataset.act==='expand';
+    document.querySelectorAll('details.section, details.grader').forEach(function(d){d.open=open});
+  });
+});
+// Collapsed details vanish from print/PDF; these pages are share artifacts.
+window.addEventListener('beforeprint',function(){
+  document.querySelectorAll('details').forEach(function(d){
+    if(!d.open){d.dataset.printOpened='1';d.open=true}
+  });
+});
+window.addEventListener('afterprint',function(){
+  document.querySelectorAll('details[data-print-opened]').forEach(function(d){
+    d.open=false;delete d.dataset.printOpened;
+  });
+});
+</script>
+</body>
+</html>

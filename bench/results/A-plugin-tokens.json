@@ -1,0 +1,126 @@
+{
+  "phase": null,
+  "arm": "A-plugin",
+  "transcriptDirs": [
+    "C:\\Users\\Nero\\.claude\\projects\\C--Users-Nero-Desktop-bench-arms-A-plugin",
+    "C:\\Users\\Nero\\.claude\\projects\\C--Users-Nero-Desktop-bench-arms-A-plugin--claude-worktrees-module-pipeline-plan-77a83b",
+    "C:\\Users\\Nero\\.claude\\projects\\C--Users-Nero-Desktop-bench-arms-A-plugin--claude-worktrees-module-pipeline-run-583921"
+  ],
+  "window": {
+    "since": null,
+    "until": null
+  },
+  "sessions": 2,
+  "total": {
+    "input": 796,
+    "cacheWrite": 1665681,
+    "cacheRead": 30163274,
+    "output": 321163,
+    "calls": 394,
+    "raw": 32150914,
+    "weighted": 6705040
+  },
+  "main": {
+    "input": 268,
+    "cacheWrite": 477430,
+    "cacheRead": 22366068,
+    "output": 126027,
+    "calls": 125,
+    "raw": 22969793,
+    "weighted": 3463797
+  },
+  "subagents": {
+    "input": 528,
+    "cacheWrite": 1188251,
+    "cacheRead": 7797206,
+    "output": 195136,
+    "calls": 269,
+    "raw": 9181121,
+    "weighted": 3241242
+  },
+  "byRole": {
+    "module-pipeline:integrator": {
+      "input": 44,
+      "cacheWrite": 93595,
+      "cacheRead": 1184643,
+      "output": 25288,
+      "calls": 22,
+      "agents": 1,
+      "raw": 1303570,
+      "weighted": 361942
+    },
+    "module-pipeline:system-reviewer": {
+      "input": 34,
+      "cacheWrite": 82406,
+      "cacheRead": 867198,
+      "output": 4657,
+      "calls": 17,
+      "agents": 1,
+      "raw": 954295,
+      "weighted": 213046
+    },
+    "module-pipeline:patcher": {
+      "input": 48,
+      "cacheWrite": 72979,
+      "cacheRead": 588533,
+      "output": 6450,
+      "calls": 24,
+      "agents": 2,
+      "raw": 668010,
+      "weighted": 182375
+    },
+    "module-pipeline:module-reviewer": {
+      "input": 114,
+      "cacheWrite": 303632,
+      "cacheRead": 881673,
+      "output": 14413,
+      "calls": 58,
+      "agents": 12,
+      "raw": 1199832,
+      "weighted": 539886
+    },
+    "module-pipeline:module-implementer": {
+      "input": 288,
+      "cacheWrite": 635639,
+      "cacheRead": 4275159,
+      "output": 144328,
+      "calls": 148,
+      "agents": 15,
+      "raw": 5055414,
+      "weighted": 1943993
+    }
+  },
+  "agentStartup": {
+    "module-pipeline:integrator": {
+      "agents": 1,
+      "median": 7565,
+      "max": 7565
+    },
+    "module-pipeline:system-reviewer": {
+      "agents": 1,
+      "median": 8749,
+      "max": 8749
+    },
+    "module-pipeline:patcher": {
+      "agents": 2,
+      "median": 7568,
+      "max": 7568
+    },
+    "module-pipeline:module-reviewer": {
+      "agents": 12,
+      "median": 7597,
+      "max": 8305
+    },
+    "module-pipeline:module-implementer": {
+      "agents": 15,
+      "median": 2064,
+      "max": 7651
+    }
+  },
+  "time": {
+    "first": "2026-09-30T06:52:31.053Z",
+    "last": "2026-09-30T10:38:46.732Z",
+    "spanMinutes": 226.26,
+    "mainSessionActiveMinutes": 46.96
+  }
+}

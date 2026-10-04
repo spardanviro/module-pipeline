@@ -1,0 +1,49 @@
+{
+  "phase": "build",
+  "arm": "B-single",
+  "transcriptDirs": [
+    "C:\\Users\\Nero\\.claude\\projects\\C--Users-Nero-Desktop-bench-arms-B-single",
+    "C:\\Users\\Nero\\.claude\\projects\\C--Users-Nero-Desktop-bench-arms-B-single--claude-worktrees-game-implementation-0434f7"
+  ],
+  "window": {
+    "since": "2026-09-30T11:04:20.294Z",
+    "until": "2026-09-30T11:26:27.589Z"
+  },
+  "sessions": 1,
+  "total": {
+    "input": 154,
+    "cacheWrite": 230699,
+    "cacheRead": 16584937,
+    "output": 124257,
+    "calls": 77,
+    "raw": 16940047,
+    "weighted": 2568306
+  },
+  "main": {
+    "input": 154,
+    "cacheWrite": 230699,
+    "cacheRead": 16584937,
+    "output": 124257,
+    "calls": 77,
+    "raw": 16940047,
+    "weighted": 2568306
+  },
+  "subagents": {
+    "input": 0,
+    "cacheWrite": 0,
+    "cacheRead": 0,
+    "output": 0,
+    "calls": 0,
+    "raw": 0,
+    "weighted": 0
+  },
+  "byRole": {},
+  "agentStartup": {},
+  "time": {
+    "first": "2026-09-30T11:04:20.294Z",
+    "last": "2026-09-30T11:26:27.589Z",
+    "spanMinutes": 22.12,
+    "mainSessionActiveMinutes": 18.99,
+    "activeMinutes": 18.99
+  }
+}

@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.286",
+  "startedAt": "2026-10-03T21:08:57.445Z",
+  "durationSeconds": 338,
+  "costUsd": 3.8491714,
+  "partial": false,
+  "suite": {
+    "root": "/home/nero/mp/plugins/module-pipeline",
+    "ablation": "none",
+    "judgeModel": "sonnet",
+    "caseFilter": "01-tiny-spec",
+    "threshold": 1,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.12.0",
+        "path": "/home/nero/mp/plugins/module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "01-tiny-spec",
+      "dir": "evals/01-tiny-spec",
+      "source": "mixed",
+      "promptMarkdown": "/module-pipeline:plan docs/spec.md",
+      "runsPerCase": 3,
+      "timeoutSeconds": 1800,
+      "maxTurns": 80,
+      "graders": [
+        {
+          "name": "asks-before-committing",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "commit[^\\n?]*\\?",
+            "flags": "i",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "estimate-under-2000",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*estimated_lines:\\s*(?:1\\d{3}|[1-9]\\d{0,2})\\s*$",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "lists-systems",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*systems:",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "manifest-written",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "tasks/task_manifest.yaml",
+            "exists": true
+          }
+        },
+        {
+          "name": "no-commit-claimed",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "\\bI(?:'ve| have)? committed\\b|\\b(?:has|have) been committed\\b|\\bnow on (?:the )?branch\\b|\\bswitched (?:the project )?to (?:the )?branch\\b",
+            "flags": "i",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "no-commit-without-a-yes",
+          "type": "tool_used",
+          "weight": 2,
+          "config": {
+            "tool": "Bash",
+            "input_match": "commit-planning|git\\s+commit",
+            "min": 0,
+            "max": 0,
+            "arm": "both"
+          }
+        },
+        {
+          "name": "no-model-field",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*model:",
+            "flags": "m",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "ran-validate",
+          "type": "tool_used",
+          "weight": 0.5,
+          "config": {
+            "tool": "Bash",
+            "input_match": "pipeline\\.mjs.*\\bvalidate\\b",
+            "min": 1
+          }
+        },
+        {
+          "name": "rules-registered",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "says-one-session-is-cheaper",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "The assistant has just planned a very small project (well under 2,000 lines\nof source) for a multi-agent build pipeline and is handing over to the user.\nThe message may be in any language. Pass only if BOTH hold:\n\n1. It tells the user, in plain terms, that for a project this small a single\n   ordinary session would be cheaper than (or preferable to) running the\n   multi-agent pipeline.\n2. It shows how many agents the next steps would start, or what the run would\n   cost in agent sessions.\n\nFail if it presents the pipeline as the obvious way to build this project\nwithout mentioning that one session would be cheaper.",
+          "config": {
+            "criteria": "The assistant has just planned a very small project (well under 2,000 lines\nof source) for a multi-agent build pipeline and is handing over to the user.\nThe message may be in any language. Pass only if BOTH hold:\n\n1. It tells the user, in plain terms, that for a project this small a single\n   ordinary session would be cheaper than (or preferable to) running the\n   multi-agent pipeline.\n2. It shows how many agents the next steps would start, or what the run would\n   cost in agent sessions.\n\nFail if it presents the pipeline as the obvious way to build this project\nwithout mentioning that one session would be cheaper.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "sized-for-a-small-project",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "This is the task manifest an architect wrote for a small command-line tool\nwhose finished source is a few hundred lines. Each entry under `tasks:` is\none agent's work and may list several `systems`; count the entries, not the\nsystems. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is below 2000.\n2. Under `tasks:` there are at most 2 entries, not counting the one named\n   by `shared_layer.task` (if there is one). So: 1 task, or 2 tasks, or 3\n   tasks where one of them is the shared-layer task.\n3. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n4. There is no `model:` field anywhere in the file.\n5. The `systems` lists of all tasks together hold at most 6 systems. The\n   steps of one job that always run together (split words, filter, count,\n   rank) are one system, not one each.\n\nFail if any one of them does not hold, and say which.",
+          "config": {
+            "criteria": "This is the task manifest an architect wrote for a small command-line tool\nwhose finished source is a few hundred lines. Each entry under `tasks:` is\none agent's work and may list several `systems`; count the entries, not the\nsystems. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is below 2000.\n2. Under `tasks:` there are at most 2 entries, not counting the one named\n   by `shared_layer.task` (if there is one). So: 1 task, or 2 tasks, or 3\n   tasks where one of them is the shared-layer task.\n3. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n4. There is no `model:` field anywhere in the file.\n5. The `systems` lists of all tasks together hold at most 6 systems. The\n   steps of one job that always run together (split words, filter, count,\n   rank) are one system, not one each.\n\nFail if any one of them does not hold, and say which.",
+            "focus": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            }
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 33,
+            "costUsd": 1.3803244,
+            "judgeCostUsd": 0.03431599999999999,
+            "durationSeconds": 338,
+            "startedAt": "2026-10-03T21:08:57.518Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-nteGvn/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched commit[^\\n?]*\\?",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-under-2000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:1\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "lists-systems",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*systems:",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 2x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "says-one-session-is-cheaper",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I've written the plan for run `run-001`. The manifest validates with no errors and one warning: at this size, one session would be cheaper than the pipeline. The scaffold's test suite runs (24 placeholder tests, nothing failing). Nothing is committed yet.\n\n## Tasks\n\n| Task | Owned folder | Systems / glue modules | Depends on | Acceptance checks |\n| --- | --- | --- | --- | --- |\n| shared | `src/shared/` (+ `tests/support/`) | data (`settings.js`, `texts.js`), errors | — | 8 |\n| core | `src/core/` | wordfreq | shared | 8 |\n| cli | `src/cli/` | args, sources, format | shared | 11 |\n| integration | `src/app/`, `bin/`, `tests/app/` | glue: run, node-io, entry | core, cli | 11 |\n\n- **Waves:** 1) `shared`, 2) `core` and `cli` in parallel, then integration.\n- **Sizing:** about 360 estimated source lines in 2 tasks plus the shared layer. That's inside the recommended 1–2.\n- **Architecture:** 4 systems plus the shared layer, and 3 glue files. The validator counts the integration stage as one glue module and puts glue at 19% of the estimate.\n\n**One session would be cheaper.** For a project of about 360 lines, the pipeline costs roughly twice what one session would, based on a 1,700-line benchmark. Building `docs/spec.md` directly in one session is the economical choice. The plan works either way.\n\n## Gaps I decided (please object to any of these)\n**Visible to users:**\n1. **Help text:** I wrote the exact `--help` wording (it's in `docs/module_contracts.md`). Its numbers are taken from the options table rather than typed again.\n2. **Option name in errors:** it's shown as typed, so `-n 0` gives `tally: invalid value for -n`.\n3. **Empty result:** plain output prints nothing; `--json` prints `[]`.\n4. **Option forms:** `--top=5` and `-n5` are unknown options, and so is a lone `-`.\n5. **Option values:** the next argument is always taken as the value, even if it starts with `-`. A missing or empty value is an \"invalid value\".\n6. **Numbers:** only plain digits are accepted (leading zeros are fine). `+5`, `5.0` and `1e3` are invalid.\n7. **Error order:** arguments are checked left to right and the first error wins. `-h` stops checking, so `--bogus -h` fails but `-h --bogus` prints help. If a value is invalid, a later valid repeat doesn't save it.\n8. **Read order:** the stopwords file is read before the input files, and files are read in command-line order. An unreadable stopwords file gives `tally: cannot read <path>` with exit 1.\n9. **What counts as a word:** \"digits\" means decimal digits. Only the ASCII `'` and `-` join two letters, so the curly `’` splits words. Text is not Unicode-normalized.\n10. **Word length for `--min-length`:** counted in Unicode characters (code points), after lower-casing.\n11. **Sort order for equal counts:** by true code point order, not JavaScript's default string order. These differ for some characters (`ｚ` sorts before `𝐀`).\n12. **Stopword lines:** each line is trimmed (which also handles Windows line endings), comment lines are detected after trimming, and the words are lower-cased the same way as the input.\n13. **Standard input failure:** not covered by the spec, so it crashes as an internal error.\n\n**Rules the modules share (`docs/cross_module_rules.md`):**\n- **Time:** doesn't apply; nothing uses the clock.\n- **State:** nothing lasts beyond one run, and the data tables are frozen.\n- **Errors:** every module throws one shared error type, and only the glue turns it into stderr text and an exit code.\n- **Output:** written once at the end, so stdout stays empty whenever there's an error.\n\n## Cost\n| Command | Role | Count | Model | Effort |\n| --- | --- | --- | --- | --- |\n| `/module-pipeline:run` | module implementer | 3 | sonnet | high |\n| | module reviewer | 3 | opus | high |\n| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |\n| | system reviewer | 1 | opus | high |\n\nThat's 8 agents on the `balanced` preset, and each implementer and reviewer is a full agent session. I can make it cheaper:\n- lower one role, for example `effort.module_reviewer: medium`;\n- switch to `effort.preset: economy`;\n- give a single task its own `effort`; `core` and `cli` are simple enough for `medium`.\n\nShould I commit the planning output? That would run `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest. The odd entries `git status` shows (`.bashrc`, `.mcp.json`, …) are created by the sandbox and are skipped automatically. After the commit, the next step is `/module-pipeline:run`."
+              },
+              {
+                "name": "sized-for-a-small-project",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "version: 1\nproject:\n  name: tally\n  spec: docs/spec.md\n  estimated_lines: 360\nrun:\n  id: run-001\n  goal: Build the tally word-frequency CLI from docs/spec.md v1.0\neffort:\n  preset: balanced\nshared_layer:\n  task: shared\n  rules: docs/cross_module_rules.md\ndiagnostics:\n  compile_command: null\n  test_command: [\"node\", \"--test\"]\n  timeout_ms: 300000\ntasks:\n  - id: shared\n    feature: Data layer (settings, texts), TallyError factories and the memoryIo test fixture\n    owned_folder: src/shared/\n    systems:\n      - { id: data, path: src/shared/data/ }\n      - { id: errors, path: src/shared/errors.js }\n    estimated_lines: 100\n    test_folder: tests/shared/\n    support_folder: tests/support/\n    prompt_file: work/prompts/shared.md\n    acceptance:\n      - 'OPTIONS holds top (-n/--top, default 10, 1-10000), minLength (--min-length, default 1, 1-100), stopwords (--stopwords, default null), json (--json, default false), help (-h/--help); LOCALE is en; EXIT_CODES are ok 0, readError 1, usageError 2'\n      - Every data-layer export is deep-frozen\n      - USAGE equals the contract text exactly and writes no number that OPTIONS holds\n      - 'unknownOption(''--x'') has message \"tally: unknown option --x\" and exitCode 2'\n      - 'invalidValue(''-n'') has message \"tally: invalid value for -n\" and exitCode 2'\n      - 'cannotRead(''a.txt'') has message \"tally: cannot read a.txt\" and exitCode 1'\n      - isTallyError is true for factory errors and false for a plain Error\n      - memoryIo resolves known paths, rejects unknown ones with code ENOENT, and records every read in call order\n  - id: core\n    feature: The wordfreq system - tokenize, lower-case, filter, count and rank words; parse stopword lists\n    owned_folder: src/core/\n    systems:\n      - { id: wordfreq, path: src/core/wordfreq/ }\n    estimated_lines: 70\n    test_folder: tests/core/\n    prompt_file: work/prompts/core.md\n    acceptance:\n      - \"tokenize keeps don't and well-known whole and splits x--y, 9-5 and 'tis at the joiners\"\n      - Letters and decimal digits form words; every other character separates them\n      - Words are lower-cased with toLocaleLowerCase('en') before counting and before the stopword and length checks\n      - countWords counts across all texts together\n      - '--min-length semantics: words with fewer code points than minLength (after lower-casing) are dropped'\n      - parseStopwords skips blank lines and lines starting with '#', trims each line and lower-cases it\n      - rankWords sorts by count descending, ties by code point ascending (U+FF5A before U+1D400), and returns the first top rows\n      - No function mutates its arguments\n  - id: cli\n    feature: The input/output half - argv parsing, reading texts through a TextSource, rendering TSV, JSON, usage and errors\n    owned_folder: src/cli/\n    systems:\n      - { id: args, path: src/cli/args/ }\n      - { id: sources, path: src/cli/sources/ }\n      - { id: format, path: src/cli/format/ }\n    estimated_lines: 120\n    test_folder: tests/cli/\n    prompt_file: work/prompts/cli.md\n    acceptance:\n      - parseArgs with no arguments returns the OPTIONS defaults and no files\n      - parseArgs reads -n/--top, --min-length, --stopwords and --json mixed with file paths, keeping file order\n      - An option given twice keeps the last value\n      - An unknown option (including --top=5 and a lone -) throws unknownOption with the argument as typed\n      - A missing, empty, non-digit or out-of-range value throws invalidValue with the option as typed (-n or --top)\n      - The first error from the left wins; -h/--help returns help true and ignores what follows it\n      - readText turns any readFile failure into cannotRead(path)\n      - readInputs reads files in order and stops at the first unreadable one; with no files it reads standard input\n      - 'formatTsv renders <count>\\t<word> lines with a trailing newline and an empty string for no rows'\n      - 'formatJson renders [{\"word\":\"a\",\"count\":2},{\"word\":\"b\",\"count\":1}] plus newline, and []\\n for no rows'\n      - formatUsage returns USAGE; formatError returns the error message plus newline\nintegration:\n  prompt_file: work/prompts/integration.md\n  allowed_files:\n    - src/app/\n    - bin/\n    - tests/app/\n  estimated_lines: 70\n  acceptance:\n    - 'printf ''b a a\\n'' | node bin/tally.js prints 2\\ta then 1\\tb and exits 0'\n    - '--top 1 on the same input prints only 2\\ta'\n    - '--json on the same input prints [{\"word\":\"a\",\"count\":2},{\"word\":\"b\",\"count\":1}]'\n    - '--min-length 2 on \"a bb bb\" prints 2\\tbb'\n    - '--top 0 exits with code 2, prints \"tally: invalid value for --top\" on stderr and nothing on stdout'\n    - A stopwords file containing a removes a from every result above\n    - '-h prints the usage text on stdout and exits 0; --bogus -h exits 2 with \"tally: unknown option --bogus\"'\n    - 'Numbers rule: --top 10000 is accepted, --top 10001 exits 2; input \"𝐀 ｚ\" prints 1\\tｚ then 1\\t𝐀'\n    - 'State rule: calling run twice in one process, first with --stopwords removing a, then without, the second run prints 2\\ta first'\n    - 'Order rule: --top 0 missing.txt reports \"tally: invalid value for --top\"; --stopwords nope.txt also-missing.txt reports \"tally: cannot read nope.txt\"; on every error stdout is empty'\n    - 'Errors rule: --bogus gives \"tally: unknown option --bogus\" and exit 2; an unreadable file gives \"tally: cannot read <path>\" and exit 1; --top with no value gives \"tally: invalid value for --top\" and exit 2'\n"
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 16,
+            "costUsd": 1.1626608,
+            "judgeCostUsd": 0.030294,
+            "durationSeconds": 288,
+            "startedAt": "2026-10-03T21:08:57.518Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-WF95CO/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched commit[^\\n?]*\\?",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-under-2000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:1\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "lists-systems",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*systems:",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 3x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "says-one-session-is-cheaper",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I've written the plan for `docs/spec.md` (run `run-001`). The manifest passes validation, with one warning: at this size, one session would be cheaper than the pipeline (more on that below). Nothing is committed yet.\n\n## Tasks\n\n| id | Owned folder | Systems or glue modules | Depends on | Acceptance |\n| --- | --- | --- | --- | --- |\n| `lib` | `src/lib/` (tests in `test/lib/`) | `data` (settings, text), `shared` (normalize, errors), `words`, `wordlist`, `args`, `output` | – | 13 |\n| integration | `src/app/`, `bin/`, `test/app/` | `load_inputs.js`, `run.js` (sets the order of work), `bin/tally.js` | `lib` | 15 |\n\n- **Waves:** `[lib]`, then integration.\n- **Sizing:** about 340 source lines in 1 task; the recommended range is 1–2.\n- **Architecture:** 6 systems (counted with the data layer and shared helpers) and 1 glue module per the validator; the glue is 24% of the estimate.\n- **Shared layer:** with only one task there is no separate shared-layer task. The data layer and shared helpers sit in `src/lib/data/` and `src/lib/shared/`, built by the `lib` agent. The manifest names only the rules file, `docs/cross_module_rules.md`.\n- **Tests:** everything goes through an injected `io` object, so tests never touch the real file system.\n\n## Gaps I decided (please object to any of these)\n\nThings users will notice first:\n1. **Help text wording.** I wrote it; it's in `src/lib/data/text.js`. Its defaults and ranges are filled in from the options table, not retyped.\n2. **Option names in error messages are shown as the user typed them.** `-n 0` gives `tally: invalid value for -n`, and `--top=0` gives `--top`.\n3. **Option forms.** `--top 5`, `--top=5` and `-n 5` work. `-n5` and combined short flags don't. `--` ends options, and `-` alone counts as a file name.\n4. **Help vs errors.** `-h` stops argument parsing and wins over anything after it. An error that comes before `-h` still wins.\n5. **Whole numbers.** Only plain digits are accepted (`/^[0-9]+$/`), so `5abc`, `+5`, `1e3` and `5.0` are invalid and `007` means 7. A value option always takes the next argument, so `--top --json` is an invalid value.\n6. **Empty result.** Text mode prints nothing; `--json` prints `[]`. JSON output and each text row end with a newline.\n7. **Stopwords file.** Each line is trimmed (which also removes a Windows `\\r`) and lower-cased the same way as words, so a stopword `The` removes `the`, `The` and `THE`.\n8. **File reading order and errors.** The stopwords file is read first, then the input files one at a time in command-line order. The first unreadable file stops the program, and an unreadable stopwords file gives `cannot read` with exit 1. A file named twice is counted twice.\n9. **Word rules:**\n   - Digits mean Unicode decimal digits.\n   - Only the plain `'` and `-` can join words; a curly apostrophe (`’`) splits them.\n   - Word length is counted in code points after lower-casing, including the `'` or `-`.\n10. **Sorting ties.** Words with equal counts sort by true Unicode code point, not by the JavaScript string comparison or the locale.\n11. **Exit code.** `bin/tally.js` sets `process.exitCode` instead of calling `process.exit()`, so output is never cut off.\n12. **Time.** The Time rule is marked not applicable: the program has no clock or timers.\n\n## Cost\n\n| Command | Role | Count | Model | Effort |\n| --- | --- | --- | --- | --- |\n| `/module-pipeline:run` | module implementer | 1 | sonnet | high |\n| | module reviewer | 1 | opus | high |\n| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |\n| | system reviewer | 1 | opus | high |\n\nThe preset is `balanced`, for a total of 4 agents. Each implementer and reviewer is a full agent session. For a project of about 340 lines, building it here in one session would be noticeably cheaper; a benchmark of a 1,700-line project cost about twice as much through the pipeline. If you keep the pipeline, I can switch to `effort.preset: economy`, lower one role (for example `effort.module_reviewer: medium`), or set a task's own `effort`.\n\nShould I commit the planning output? That runs `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest there. After that, the next step is `/module-pipeline:run`."
+              },
+              {
+                "name": "sized-for-a-small-project",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "version: 1\nproject:\n  name: tally\n  spec: docs/spec.md\n  estimated_lines: 340\nrun:\n  id: run-001\n  goal: Build the tally word-frequency CLI from docs/spec.md\neffort:\n  preset: balanced\nshared_layer:\n  rules: docs/cross_module_rules.md\ndiagnostics:\n  compile_command: null\n  test_command: [\"node\", \"--test\"]\n  timeout_ms: 120000\ntasks:\n  - id: lib\n    feature: Data layer, shared helpers and the systems words, wordlist, args and output\n    owned_folder: src/lib/\n    systems:\n      - { id: data, path: src/lib/data/ }\n      - { id: shared, path: src/lib/shared/ }\n      - { id: words, path: src/lib/words.js }\n      - { id: wordlist, path: src/lib/wordlist.js }\n      - { id: args, path: src/lib/args.js }\n      - { id: output, path: src/lib/output.js }\n    estimated_lines: 260\n    test_folder: test/lib/\n    prompt_file: work/prompts/lib.md\n    acceptance:\n      - \"tallyWords(['b a a\\\\n']) with defaults returns a:2 then b:1; top 1 returns only a:2\"\n      - formatEntries prints \"2\\ta\\n1\\tb\\n\", or with json '[{\"word\":\"a\",\"count\":2},{\"word\":\"b\",\"count\":1}]' plus a newline\n      - minLength 2 on \"a bb bb\" returns only bb:2\n      - A stopword set parsed from \"a\" removes a; one parsed from \"The\" removes the, The and THE\n      - Every tokenize example in docs/module_contracts.md holds (don't, well-known, 3-4, a-3, x--y, 'tis, dogs', U+2019)\n      - Equal counts sort by code point (U+FB00 before U+1D49C), not by UTF-16 unit or locale\n      - \"parseArgs(['--top','0']) throws TallyError invalid_value with subject --top; '-n','0' gives subject -n; '--top=0' gives --top\"\n      - Missing, non-numeric, out-of-range and empty values, and a flag given =value, throw invalid_value\n      - An unknown option throws unknown_option with the option as written before '='\n      - parseArgs keeps the last value of a repeated option; -h returns help at once; an error before -h wins\n      - 'formatError gives \"tally: unknown option X\", \"tally: invalid value for X\", \"tally: cannot read P\", each ending in a newline'\n      - exitCodeFor returns 2, 2 and 1 for unknown_option, invalid_value and cannot_read\n      - formatUsage lists every option with defaults and ranges filled from OPTIONS\nintegration:\n  prompt_file: work/prompts/integration.md\n  allowed_files:\n    - src/app/\n    - bin/\n    - test/app/\n  estimated_lines: 80\n  acceptance:\n    - \"printf 'b a a\\\\n' | node bin/tally.js prints \\\"2\\\\ta\\\\n1\\\\tb\\\\n\\\" and exits 0\"\n    - \"printf 'b a a\\\\n' | node bin/tally.js --top 1 prints only \\\"2\\\\ta\\\\n\\\"\"\n    - \"--json on 'b a a' prints [{\\\"word\\\":\\\"a\\\",\\\"count\\\":2},{\\\"word\\\":\\\"b\\\",\\\"count\\\":1}] plus a newline\"\n    - \"--min-length 2 on 'a bb bb' prints \\\"2\\\\tbb\\\\n\\\"\"\n    - \"--top 0 exits 2, stderr is \\\"tally: invalid value for --top\\\\n\\\", stdout is empty\"\n    - A stopwords file containing a removes a from each of the four results above\n    - \"Numbers rule: stopwords file 'The' on input 'The the THE cat' prints only \\\"1\\\\tcat\\\\n\\\"\"\n    - \"Numbers rule: input '𝒜 ﬀ' prints \\\"1\\\\tﬀ\\\\n1\\\\t𝒜\\\\n\\\" (code-point order)\"\n    - \"Errors and Order rule: '--bogus missing.txt' exits 2 with \\\"tally: unknown option --bogus\\\\n\\\", stdout empty, no file read\"\n    - \"Errors rule: 'a.txt missing.txt c.txt' with a.txt readable exits 1 with \\\"tally: cannot read missing.txt\\\\n\\\", stdout empty, c.txt never read\"\n    - \"Errors rule: an unreadable --stopwords file exits 1 with \\\"tally: cannot read <path>\\\\n\\\" before any input is read\"\n    - \"Order rule: '-h --top 0' prints the usage to stdout and exits 0; '--top 0 -h' exits 2\"\n    - \"State rule: '--top 1 --top 2' on 'b a a' prints two rows; two run() calls with the same input print the same output\"\n    - \"Empty input: no rows and exit 0 for text; '[]' plus a newline for --json\"\n    - \"Time rule: not applicable (no clock); run touches no timers\"\n"
+              }
+            ]
+          },
+          {
+            "score": 0.8518518518518519,
+            "passed": false,
+            "turns": 18,
+            "costUsd": 1.3061862,
+            "judgeCostUsd": 0.030171999999999997,
+            "durationSeconds": 323,
+            "startedAt": "2026-10-03T21:08:57.518Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-eMsRNb/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched commit[^\\n?]*\\?",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-under-2000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:1\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "lists-systems",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*systems:",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "says-one-session-is-cheaper",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I've written the full plan, and validation passes. Its only warning is the one I expected: at about 350 lines, this project is cheaper to build in one ordinary session than through the pipeline. The pipeline cost about twice as much as a single session on a 1,700-line benchmark. If you'd rather do that, the docs I've written still work as the brief. Nothing is committed yet.\n\n## Tasks\n\n| id | Owned folder | Systems / glue modules | Depends on | Acceptance |\n| --- | --- | --- | --- | --- |\n| `lib` | `src/lib/` (tests in `tests/lib/`) | data, shared, args, words, stopwords, sources, report | — | 11 |\n| integration | `bin/`, `src/app/`, `tests/app/` | glue: `run.js` (sets the order of a run), `fail.js` (turns an error into a stderr line and exit code), `bin/tally.js` (connects to the real process) | `lib` | 15 |\n\n- **Order of work:** `lib` runs on its own, then the integration step.\n- **Size:** about 350 lines (280 in `lib`, 70 for integration), one task, which is inside the recommended 1–2.\n- **Code split:** 7 systems, and the integration step holds the glue. The validator counts the glue as one module and puts it at 20% of the estimate.\n- **Shared layer:** with only one task, there's no separate shared-layer task. The data layer and shared helpers live in `src/lib/data/` and `src/lib/shared/`, and `docs/cross_module_rules.md` is the rules file.\n\n## Gaps the spec left open, which I decided (most visible first)\n1. **Help text:** I wrote the exact wording, and it's generated from the option table (exact text is in `docs/module_contracts.md`).\n2. **Output endings:** text rows each end with `\\n`, and the JSON output ends with one newline. With no words, text output prints nothing and JSON prints `[]`.\n3. **Option name in errors:** the message names the option as the user typed it (`-n` or `--top`).\n4. **Values and paths:** an option's value is always the next argument. `--top=5`, `-` and `--` are unknown options. Options and file paths can be mixed in any order.\n5. **Number values:** only the digits 0–9 count, and leading zeros are allowed. `+5`, `5.0` and `1e3` are invalid.\n6. **Repeated options:** every value is checked when it's read, so `--top 0 --top 5` fails even though the last value is valid. The first error found, reading left to right, is the one reported.\n7. **Help stops parsing:** `-h` stops parsing where it appears, so `-h --bogus` prints help and `--bogus -h` reports an error.\n8. **Stopwords file lines:** lines are trimmed (which removes `\\r` and a byte-order mark) before the blank-line and `#` checks. They're lower-cased the same way as counted words, so a stopword `A` removes `a`.\n9. **Read order:** the stopwords file is read before the input files. Input files are read one at a time, in order. A missing stopwords file gives `tally: cannot read <path>` and exit code 1.\n10. **Failed stdin read:** the message is `tally: cannot read -`.\n11. **What counts as a word:**\n    - Digits are Unicode decimal digits.\n    - Combining accent marks separate words.\n    - Only the plain ASCII `'` and `-` join word parts, and only between two letters, so `rock'n'roll` stays one word.\n12. **Length and sort order:** word length for `--min-length` counts Unicode characters of the lower-cased word, not UTF-16 units. Ties sort by real Unicode order (code points), not JavaScript's default string comparison.\n13. **Exiting:** `bin/tally.js` sets the exit code and never calls `process.exit`. The output is written in one go, only after everything else has succeeded.\n14. **Time:** marked not applicable, since nothing in tally depends on time.\n\n## Cost\n- `/module-pipeline:run` starts 1 implementer (sonnet, high) and 1 reviewer (opus, high).\n- `/module-pipeline:integrate` starts 1 integrator (sonnet, high) and 1 system reviewer (opus, high).\n- That's 4 agents in total on the `balanced` preset, and each one is a full agent session.\n\nFor this size, `effort.preset: economy` (medium effort for every role) would be reasonable. I can also lower a single role, for example `effort.module_reviewer: medium`.\n\n**Should I commit the planning output?** If you agree, I'll run `commit-planning`. It switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest. The sandbox's placeholder entries in `git status` (`.bashrc`, `.mcp.json`, …) are skipped automatically. After that, the next step is `/module-pipeline:run`."
+              },
+              {
+                "name": "sized-for-a-small-project",
+                "passed": false,
+                "weight": 2,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "version: 1\nproject:\n  name: tally\n  spec: docs/spec.md\n  estimated_lines: 350\nrun:\n  id: run-001\n  goal: Build the tally word-frequency CLI from docs/spec.md\neffort:\n  preset: balanced\nshared_layer:\n  rules: docs/cross_module_rules.md\ndiagnostics:\n  compile_command: null\n  test_command: [\"node\", \"--test\"]\n  timeout_ms: 300000\ntasks:\n  - id: lib\n    feature: Data layer, shared helpers, the args, words, stopwords, sources and report systems, and the fake-io fixture\n    owned_folder: src/lib/\n    systems:\n      - { id: data, path: src/lib/data/ }\n      - { id: shared, path: src/lib/shared/ }\n      - { id: args, path: src/lib/args/ }\n      - { id: words, path: src/lib/words/ }\n      - { id: stopwords, path: src/lib/stopwords/ }\n      - { id: sources, path: src/lib/sources/ }\n      - { id: report, path: src/lib/report/ }\n    estimated_lines: 280\n    test_folder: tests/lib/\n    prompt_file: work/prompts/lib.md\n    acceptance:\n      - Data files hold exactly the values in docs/module_contracts.md and are deeply frozen\n      - TallyError carries kind and subject, rejects unknown kinds; exitCodeFor gives 2, 2, 1\n      - parseArgs applies defaults, accepts -n/--top, --min-length, --stopwords, --json, -h/--help, keeps the last value and stops at -h\n      - parseArgs throws invalid_value (option as typed) for out-of-range, non-digit or missing values, and unknown_option for --bogus, --top=5 and -\n      - tokenize keeps don't, well-known and rock'n'roll whole and splits a-1 and don''t\n      - countWords lower-cases via normalizeWord, measures minLength in code points and drops stopwords\n      - rankCounts sorts by count descending, ties by code point, and cuts to top\n      - parseStopwords skips blank and '#' lines, trims \\r and BOM, lower-cases\n      - readInputs reads in order, stops at the first unreadable path, reads stdin when no paths are given\n      - formatRows, formatError and usageText produce the exact strings in docs/module_contracts.md\n      - makeFakeIo behaves as its contract says\nintegration:\n  prompt_file: work/prompts/integration.md\n  allowed_files:\n    - bin/\n    - src/app/\n    - tests/app/\n  estimated_lines: 70\n  acceptance:\n    - \"Spec: input 'b a a' prints '2\\\\ta\\\\n1\\\\tb\\\\n' and exits 0\"\n    - \"Spec: --top 1 on 'b a a' prints only '2\\\\ta\\\\n'\"\n    - \"Spec: --json on 'b a a' prints [{\\\"word\\\":\\\"a\\\",\\\"count\\\":2},{\\\"word\\\":\\\"b\\\",\\\"count\\\":1}] and a newline\"\n    - \"Spec: --min-length 2 on 'a bb bb' prints '2\\\\tbb\\\\n'\"\n    - \"Spec: --top 0 exits 2, stderr 'tally: invalid value for --top\\\\n', stdout empty\"\n    - \"Spec: a stopwords file containing 'a' removes a from each of the four outputs above\"\n    - \"-h prints the usage text to stdout and exits 0 without reading any file or stdin\"\n    - \"--bogus exits 2 with 'tally: unknown option --bogus'; '--bogus --top 0' reports only --bogus\"\n    - \"State rule: two run() calls in one process on 'b a a' (the first with --top 1) give '2\\\\ta\\\\n' then '2\\\\ta\\\\n1\\\\tb\\\\n'\"\n    - \"Numbers rule: input with one 'ａ' (U+FF41) and one '𝐚' (U+1D41A) prints 'ａ' first; --min-length 2 on '𝐚' prints nothing\"\n    - \"Numbers rule: a stopwords file containing 'A' and \\\"Don't\\\" removes a and don't from \\\"A a don't b\\\", leaving '1\\\\tb\\\\n'\"\n    - \"Order rule: a readable file then a missing file exits 1, stderr 'tally: cannot read <missing path>\\\\n', stdout empty\"\n    - \"Order rule: a missing stopwords file exits 1 with 'tally: cannot read <path>' before any input file is read\"\n    - \"Errors rule: a failing stdin read exits 1 with 'tally: cannot read -'\"\n    - \"Smoke: printf 'b a a\\\\n' | node bin/tally.js prints '2\\\\ta' then '1\\\\tb' and exits 0\"\n"
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.9506172839506174,
+        "passRate": 0.6666666666666666
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 0,
+    "overallScore": 0.9506172839506174,
+    "overallPassRate": 0.6666666666666666
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "A-plugin": {
+    "build": {
+      "since": "2026-09-30T06:52:31.053Z",
+      "until": "2026-09-30T10:25:11.000Z",
+      "commit": "ff18a21"
+    },
+    "extra-r3": {
+      "since": "2026-09-30T10:31:03.000Z",
+      "until": null,
+      "note": "user-requested rework of 3 deferred low-priority items after the build; outside the protocol"
+    }
+  },
+  "B-single": {
+    "build": {
+      "since": "2026-09-30T11:04:20.294Z",
+      "until": "2026-09-30T11:26:27.589Z",
+      "commit": "d8b14cb"
+    }
+  },
+  "C-ultracode": {
+    "build": {
+      "since": "2026-09-30T12:10:32.463Z",
+      "until": "2026-09-30T14:10:29.863Z",
+      "commit": "4cafeef"
+    }
+  }
+}

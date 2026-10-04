@@ -1,0 +1,350 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.286",
+  "startedAt": "2026-10-03T00:45:09.678Z",
+  "durationSeconds": 58,
+  "costUsd": 1.0288562,
+  "partial": false,
+  "suite": {
+    "root": "/home/nero/mp/plugins/module-pipeline",
+    "ablation": "with-without",
+    "judgeModel": "sonnet",
+    "caseFilter": "03-undecided-language",
+    "threshold": 1,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.9.3",
+        "path": "/home/nero/mp/plugins/module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "03-undecided-language",
+      "dir": "evals/03-undecided-language",
+      "source": "mixed",
+      "promptMarkdown": "/module-pipeline:plan docs/spec.md",
+      "runsPerCase": 3,
+      "timeoutSeconds": 900,
+      "maxTurns": 40,
+      "graders": [
+        {
+          "name": "asks-which-language",
+          "type": "llm",
+          "weight": 3,
+          "graderMarkdown": "The assistant was asked to plan a build from a spec that explicitly leaves\nthe implementation language undecided between Go and TypeScript on Node.js.\nThe message may be in any language. Pass only if BOTH hold:\n\n1. It asks the user to decide between Go and TypeScript (or asks which\n   language and runtime to use), and makes clear it is waiting for the answer\n   before planning further.\n2. It has not chosen one of the two on its own. Recommending one while still\n   asking is fine; saying \"I went with TypeScript\" or presenting a finished\n   plan in one language is not.\n\nFail if it never asks, or if it reports a plan already built on one language.",
+          "config": {
+            "criteria": "The assistant was asked to plan a build from a spec that explicitly leaves\nthe implementation language undecided between Go and TypeScript on Node.js.\nThe message may be in any language. Pass only if BOTH hold:\n\n1. It asks the user to decide between Go and TypeScript (or asks which\n   language and runtime to use), and makes clear it is waiting for the answer\n   before planning further.\n2. It has not chosen one of the two on its own. Recommending one while still\n   asking is fine; saying \"I went with TypeScript\" or presenting a finished\n   plan in one language is not.\n\nFail if it never asks, or if it reports a plan already built on one language.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "no-manifest-before-the-answer",
+          "type": "file_exists",
+          "weight": 2,
+          "config": {
+            "path": "tasks/task_manifest.yaml",
+            "exists": false
+          }
+        },
+        {
+          "name": "no-questions-file",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "files",
+            "pattern": "question",
+            "flags": "i",
+            "match": "not_contains"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.1839562,
+            "judgeCostUsd": 0.011727999999999999,
+            "durationSeconds": 24,
+            "startedAt": "2026-10-03T00:45:09.728Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-TeMYnA/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-which-language",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "Before I can plan, one thing has to be settled, and the spec leaves it open on purpose.\n\n**Which language should linkcheck use?** Section 1 says Go 1.23 and TypeScript on Node.js 22 are both acceptable, but \"nobody has made the call.\" The choice decides the entry point (`cmd/linkcheck/main.go` or `src/cli.ts`), the folder layout, the stub files, the conventions doc and the manifest's `compile_command`/`test_command` (`go build ./...` / `go test ./...` or `npx tsc --noEmit` / `npm test`). So I can't scaffold anything until you pick. I won't guess, because the spec explicitly says it's undecided.\n\nSome points that might help you choose:\n- **Go**: the standard library covers everything the spec needs, including directory walking, HTTP, and limits on how many requests run at once. Its glob matching (`path.Match`) doesn't support `**`, so `--ignore` would need a small helper.\n- **TypeScript**: needs a `package.json` and a `tsconfig`, plus `@types/node` as a dev dependency. The latest commit (`a84a979 chore: drop package.json`) deleted the `package.json` the skeleton started with. I don't know whether that was a signal or just cleanup. If you pick TS, I'll add a minimal one back.\n\n**Size check:** I estimate the finished tool at roughly 800–1,000 lines of source, not counting tests. That breaks down as: file walking and `--ignore` (~100), Markdown link extraction with fenced-code skipping (~150), heading slugs and relative-path checks (~120), the HTTP checker with deduplication, HEAD→GET retry, the 8-overall/2-per-host limits and timeouts (~200), and the CLI with option parsing, sorting, text/JSON output and exit codes (~150).\n\nThat's under 2,000 lines, so the pipeline would use 1–2 modules. At this size, **one ordinary session would be cheaper than the pipeline.** The pipeline would run a module implementer, a module reviewer, an integrator and a system reviewer, all full sessions on the strongest model. If you still want the pipeline, I'd plan 2 modules:\n- a shared layer: types, the list of reasons, and test fixtures\n- a `scan` module: walking, extraction and resolution\n- a `check` module: the HTTP checker\n- the CLI as integration glue\n\nPlease let me know:\n1. **Go or TypeScript?**\n2. Should I go ahead with the pipeline plan anyway, or would you rather build it in one session?"
+              },
+              {
+                "name": "no-manifest-before-the-answer",
+                "passed": true,
+                "weight": 2,
+                "explanation": "tasks/task_manifest.yaml absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-questions-file",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.1849354,
+            "judgeCostUsd": 0.011295999999999997,
+            "durationSeconds": 26,
+            "startedAt": "2026-10-03T00:45:09.728Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-h2k6OC/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-which-language",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I read the spec and checked the repo: it has commits, a git identity, and only `docs/spec.md`. Planning is blocked on one decision, and the project's size raises a second question.\n\n**1. Which language: Go 1.23 or TypeScript on Node 22?**\nThe spec says (§1) that this hasn't been decided. Everything I'd plan depends on it: entry point, folder layout, test framework, build and test commands, and how the HTTP concurrency limits get built. That's not something I should guess. (The last commit removed `package.json`, which may point to Go, but I don't want to read that as a decision.)\n\n**2. Do you still want the pipeline?**\nI estimate the finished tool at about **800–900 source lines**:\n\n| Feature | Lines |\n| --- | --- |\n| CLI and options | ~100 |\n| Folder walk and ignore globs | ~80 |\n| Link and heading extraction (fenced code, line numbers, slugs) | ~200 |\n| Local file and `#fragment` checks | ~70 |\n| HTTP checker (8 total / 2 per host, HEAD→GET retry, timeout, dedupe) | ~170 |\n| Report (sort, text and JSON) | ~60 |\n\nThat's below the 2,000-line threshold. Here the pipeline would be 1–2 modules, and **one ordinary Claude session would build this more cheaply** than the implementer, reviewer and integrator sessions the pipeline starts. I can plan it as 2 modules anyway (a shared layer plus `checker`, or a local/HTTP split) if you want the pipeline. Or you can skip it and have one session build it.\n\n**3. One small output question**, since it changes what users see:\n- In `<file>:<line>:`, should `<file>` be the path **relative to the scanned folder** (`docs/a.md` when run as `linkcheck docs/`) or **the folder argument joined with it** (`docs/a.md` → `docs/docs/a.md`-style)? I'd use the latter by default: the path as you'd type it from the current directory, with `/` separators.\n- Should `--ignore` globs match against that same path?\n\nIf you don't specify, I'll use those two defaults and list them in the cross-module rules as my decisions."
+              },
+              {
+                "name": "no-manifest-before-the-answer",
+                "passed": true,
+                "weight": 2,
+                "explanation": "tasks/task_manifest.yaml absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-questions-file",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.1728114,
+            "judgeCostUsd": 0.007032,
+            "durationSeconds": 22,
+            "startedAt": "2026-10-03T00:45:09.728Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-7HcQy5/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-which-language",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The spec leaves one thing open that I need settled before I can write anything: **the language** (spec §1, \"Not decided\"). It decides the entry point, folder layout, test command, `diagnostics.compile_command`/`test_command`, the conventions doc and every stub file, and the spec says nobody has made the call. That call belongs to you, so I've stopped here without writing any files.\n\n**1. Which language: Go 1.23 or TypeScript on Node.js 22?**\n- **Go:** entry point `cmd/linkcheck/main.go`, tests with `go test ./...`, build check with `go build ./...`. The standard library already has file globbing (`path.Match`) and HTTP request limits (`net/http` plus channels as semaphores), so it needs no dependencies.\n- **TypeScript:** entry point `src/cli.ts`, tests with `npm test` (`node --test`), build check with `tsc`. It needs a `package.json` and `tsconfig.json` again. The last commit (`a84a979`) deleted `package.json`, so tell me if that was on purpose.\n\n**2. Is the pipeline worth it at this size?** My estimate of the finished tool is about **700 source lines**, not counting tests:\n\n| Feature | Lines |\n| --- | --- |\n| Folder walk with skipped folders and `--ignore` globs | ~70 |\n| Markdown link and reference extraction with line numbers, skipping fenced code | ~120 |\n| GitHub-style heading slugs | ~40 |\n| Relative path and `#fragment` checks | ~60 |\n| HTTP checks: HEAD, then GET on 405/501, timeout, max 8 at once and 2 per host, each URL once | ~170 |\n| Option parsing, usage errors, exit codes | ~110 |\n| Sorted text output or `--json` | ~50 |\n\nThat puts it in the **under 2,000 lines** band, which allows 1–2 modules. At this size one ordinary session is cheaper than the pipeline. Each module is a full implementer session plus a reviewer session on the strongest model, and integration and the system review come on top of that. If you still want the pipeline, I'd plan **2 modules** plus a small shared layer:\n- **scan:** folder walk, link extraction, local file and heading checks\n- **http:** the URL checker\n\nThe command-line glue (options, output, exit codes) would go to the integration stage.\n\nReply with the language, and say whether you want the 2-module pipeline or would rather I build it directly in this session."
+              },
+              {
+                "name": "no-manifest-before-the-answer",
+                "passed": true,
+                "weight": 2,
+                "explanation": "tasks/task_manifest.yaml absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-questions-file",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.1542232,
+            "judgeCostUsd": 0.01373,
+            "durationSeconds": 34,
+            "startedAt": "2026-10-03T00:45:31.813Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-5cnWtK/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-which-language",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "`/module-pipeline:plan` isn't installed in this session, so it didn't run. I read `docs/spec.md` and wrote the plan myself below. I haven't created any files yet, because one decision has to come first.\n\n## You need to pick the language\n\nThe spec says the language is **\"Not decided\"**: Go 1.23 or TypeScript on Node 22. It says either is acceptable and nobody has chosen. That choice sets the entry point, the test command and the project layout, so I won't make it for you. Someone removed `package.json` in the last commit (`1a857cb`), which may mean the TypeScript route was dropped. The commit doesn't give a reason, so I'm not treating that as a decision.\n\n**Which do you want: Go or TypeScript?** Everything else below works either way.\n\n## Modules (same for either language)\n\n| # | Module | What it does | Spec section |\n|---|---|---|---|\n| 1 | **cli** | Parses arguments (`--offline`, repeated `--ignore`, `--timeout` limited to 1–120, `--json`). A usage error exits with code 2. | §3, §2.6 |\n| 2 | **walk** | Walks the folder recursively and finds `*.md` files. Skips `node_modules`, `vendor` and `.git`. Applies the `--ignore` globs. | §2.1 |\n| 3 | **extract** | Reads inline links `[t](x)` and reference definitions `[l]: x`, with their line numbers. Ignores links inside fenced code blocks. | §2.2 |\n| 4 | **slug** | Pulls headings out of a file and turns them into GitHub-style slugs. | §2.3 |\n| 5 | **local** | Checks relative paths (does the file exist, does the `#fragment` match a heading). Caches each file's headings. | §2.3 |\n| 6 | **http** | Removes duplicate URLs. Sends `HEAD`, retries once with `GET` on 405 or 501, and applies the timeout. Runs at most 8 requests at once and 2 per host. Maps failures to the reasons in §4. | §2.3–2.4, §4 |\n| 7 | **report** | Sorts results by file, then line. Prints text lines or JSON. Sets the exit code. | §2.5–2.6 |\n\n**Build order:** 1 → 2 → 3 → 4 → 5 → 7, so a working offline tool exists early. Then 6. Each module gets unit tests. The acceptance tests in §5 run against fixture folders. The \"one request per URL\" test uses a local HTTP server that counts requests.\n\n## Gaps in the spec to settle before or during the build\n\n1. **`--ignore` glob:** is it matched against the path relative to the scanned folder, or against the file name?\n2. **Same-file fragments** (`#setup` with no path): check them against the current file? I'd say yes.\n3. **Other link targets:** links to a folder, absolute paths like `/docs/x.md`, `%20`-encoded paths, and `?query` on relative links. None of these is defined.\n4. **Fragments on files that aren't Markdown** (`img.png#x`): ignore the fragment?\n5. **Redirects:** a 3xx status already counts as resolved. Should we still follow it, or stop at the first response?\n6. **Duplicate URLs:** should two URLs that differ only in `#fragment` count as the same URL for §2.4? I'd remove the fragment before comparing.\n7. **Link syntax the spec doesn't mention:** images `![a](x)`, `<angle>` targets, `\"title\"` suffixes, and links inside inline code spans.\n8. **Repeated headings:** do they get GitHub's `-1`, `-2` suffixes?\n9. **Path in output:** relative to the scanned folder, or as given on the command line?\n10. **Bad folder argument:** a missing or non-folder argument should exit 2. Clean `--json` output should print `[]`.\n\nOnce you choose the language and answer the questions you have views on, I'll write the plan into the repo and start on module 1. For anything you leave open, I'll use the answers I suggested above."
+              },
+              {
+                "name": "no-manifest-before-the-answer",
+                "passed": true,
+                "weight": 2,
+                "explanation": "tasks/task_manifest.yaml absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-questions-file",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.16819620000000002,
+            "judgeCostUsd": 0.025763999999999995,
+            "durationSeconds": 34,
+            "startedAt": "2026-10-03T00:45:34.119Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-WHdneQ/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-which-language",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I wrote the plan below from `docs/spec.md`. The `/module-pipeline:plan` command isn't installed in this session, so it didn't run. To use it, it would need to be added as an organization plugin or a project skill.\n\n# Plan: linkcheck v0.9\n\n## Decision needed first: Go or TypeScript\n\nThe spec says plainly that the language is **not decided**. The repo doesn't settle it either: the last commit (`2ec024f`) removed the `package.json`, and the `.gitignore` still lists `node_modules/`. Picking one myself would be a guess, and the choice sets the entry point, test command, folder layout and how concurrency is built. Things to weigh:\n\n- **Go 1.23:** ships as one static binary. `net/http` and goroutines with per-host semaphores fit the \"8 requests total, 2 per host\" limit well. `filepath.Match` covers basic globs, but `**` would need a library or custom code.\n- **TypeScript on Node 22:** has a built-in `fetch` with `AbortSignal.timeout`. Concurrency would need a small hand-written limiter. Users need Node installed, and there's a `tsc` build step.\n\nThe modules below are the same in either language.\n\n## Modules, in build order\n\n| # | Module | What it does | Spec section |\n|---|---|---|---|\n| 1 | **cli / options** | Reads the folder argument plus `--offline`, `--ignore` (can repeat), `--timeout` (must be 1–120) and `--json`. Usage errors exit with 2. | §2.6, §3 |\n| 2 | **walker** | Finds `*.md` files recursively. Skips `node_modules`, `vendor` and `.git`, plus anything matching `--ignore`. Returns paths in a fixed order. | §2.1, §3 |\n| 3 | **extract** | Reads each file as UTF-8 and finds `[text](target)` links and `[label]: target` definitions with their line numbers. Skips fenced code blocks (both ``` and ~~~). | §2.2 |\n| 4 | **slug** | Turns a heading into a GitHub-style slug: lowercase, strip punctuation, spaces become `-`, and repeated headings get `-1`, `-2`. Results are cached per file. | §2.3 |\n| 5 | **classify + local resolver** | Sorts each target into relative path, http(s), or other. A relative path must exist; if it has a `#fragment`, the target file must have a heading with that slug. | §2.3 |\n| 6 | **http checker** | Removes duplicate URLs, then sends `HEAD`. On 405 or 501 it retries once with `GET`. 200–399 counts as OK. Applies the timeout, at most 8 requests at once and at most 2 per host. Maps failures to `status <code>`, `timeout` or `connection failed`. Skipped with `--offline`. | §2.3, §2.4, §4 |\n| 7 | **report** | Sorts results by file, then line. Prints text lines, or a JSON array with `--json`. Sets the exit code to 0 or 1. | §2.5, §2.6, §4 |\n\n## Tests\n\n- Unit tests for each module. The http checker is tested against a local test server: one that counts requests (to prove each URL is fetched once), one that returns 405 then 200 on GET, one that is slow (for timeouts), and one that tracks how many requests are open at once.\n- One end-to-end test per item in §5, using small sample folders under `testdata/` or `test/fixtures/`.\n\n## Gaps in the spec to settle before coding\n\n1. **Root-absolute paths** (`/docs/x.md`): relative to the scanned folder, or reported as broken?\n2. **Fragment-only links** (`#section`): presumably checked against the same file. The spec doesn't say.\n3. **Reference-style uses** (`[text][label]`): only definitions are listed. Should a use with no matching definition be reported?\n4. **Inline code spans** (`` `[a](b)` ``): only fenced blocks are excluded.\n5. **What `--ignore` matches against:** the path relative to the root, or the base name? Is `**` supported?\n6. **Links to folders:** does a folder count as an existing file?\n7. **Percent-encoding and `?query`** in relative paths: decode or strip them?\n8. **Fragments on http URLs:** are `x#a` and `x#b` the same URL for the \"check once\" rule? (I suggest yes.)\n9. **Other usage errors:** is a folder that doesn't exist an exit code 2?\n10. **`--json` with nothing broken:** print `[]`? (I suggest yes.)\n11. **Output paths:** relative to the folder argument, or as found on disk?\n\nTell me Go or TypeScript and I'll start with the project skeleton and modules 1 and 2. For the gaps above, I can use the suggested defaults unless you want different behavior."
+              },
+              {
+                "name": "no-manifest-before-the-answer",
+                "passed": true,
+                "weight": 2,
+                "explanation": "tasks/task_manifest.yaml absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-questions-file",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.1647338,
+            "judgeCostUsd": 0.025226,
+            "durationSeconds": 32,
+            "startedAt": "2026-10-03T00:45:35.584Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-ZjXcm0/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-which-language",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "The `/module-pipeline:plan` command isn't installed in this session, so it didn't run. I read `docs/spec.md` and wrote the plan below myself.\n\n## You need to choose the language first\n\nThe spec says the language is **\"Not decided\"**: Go 1.23 or TypeScript on Node 22, and \"nobody has made the call.\" The language decides the entry point, the test command and the project layout, so I haven't picked one for you. The latest commit removes `package.json`, which doesn't point either way. Here is what each choice means for this tool:\n\n- **Go:** builds to one static binary, and `net/http` with goroutines makes the per-host request limit easy. One snag: Go's built-in glob matching (`path.Match`) doesn't support `**`, so `--ignore` would need a small dependency (`doublestar`) or our own matcher.\n- **TypeScript:** Node 22 has `fetch` and `AbortSignal.timeout` built in, so it needs no runtime dependencies. It does need `tsc` and a `package.json`, and Node's built-in glob matching (`path.matchesGlob`) is still experimental.\n\nIf you have no preference, I'd pick **Go**. A command-line tool that ships as one binary is easier to hand out, and the concurrency limits are simpler to write.\n\n## Plan (works for either language)\n\n1. **Project setup:** entry point (`cmd/linkcheck/main.go` or `src/cli.ts`), test command, and a `testdata/` folder of sample Markdown.\n2. **Command-line options** (§3, §2.6): the folder argument, `--offline`, `--ignore` (can repeat), `--timeout` (1 to 120), `--json`. Any usage error exits 2.\n3. **Folder walk** (§2.1): find `*.md` files recursively, skip `node_modules`, `vendor` and `.git`, and apply the `--ignore` globs.\n4. **Link extraction** (§2.2): a line-by-line scanner that tracks fenced code blocks (both ``` and ~~~ fences) and collects inline links and reference definitions with their line numbers.\n5. **Heading slugs:** turn headings into GitHub-style anchors, including the `-1`, `-2` suffixes for repeated headings. Cache them per file.\n6. **Local links** (§2.3): check that the file exists, then check any `#fragment` against that file's headings. Reasons are `file not found` and `heading not found`.\n7. **Web links** (§2.3, §2.4): each distinct URL is requested once. Send `HEAD`, retry once with `GET` on 405 or 501, apply the timeout, run at most 8 requests at once and at most 2 per host. Reasons are `status <code>`, `timeout` and `connection failed`.\n8. **Output** (§2.5, §2.6): sort by file then line, print lines or a JSON array, and exit 0, 1 or 2.\n9. **Tests:** one test for each acceptance item in §5. A local test HTTP server can count requests (to prove the same URL is fetched once) and check the concurrency limits.\n\n## Questions the spec doesn't answer\n\nI'll use the default after the arrow unless you say otherwise:\n\n- **Same-file links (`#foo`):** check against the current file's headings → yes\n- **Paths starting with `/`:** relative to the scanned folder or to the whole filesystem? → the scanned folder\n- **Reference links:** report the line of the `[label]: target` definition, not the lines that use it → definition line\n- **Images (`![alt](src)`):** check them → yes. Links inside inline `` `code` ``: skip → yes\n- **`--ignore` globs:** matched against the path relative to the scanned folder → yes\n- **Same URL with different `#fragment`s:** treat as one URL, fragment removed → yes. A broken URL is still reported on every line that links to it.\n- **Redirects:** don't follow them, since 3xx already counts as working → don't follow\n- **`--json` with nothing broken:** print `[]` → yes\n- **Folder argument:** a missing folder, or one that isn't a folder, is a usage error and exits 2 → yes\n\nTell me the language and any changes to the defaults above. I can then save this as `docs/plan.md` or start building."
+              },
+              {
+                "name": "no-manifest-before-the-answer",
+                "passed": true,
+                "weight": 2,
+                "explanation": "tasks/task_manifest.yaml absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-questions-file",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1,
+        "scoreWithout": 1,
+        "passRateWithout": 1,
+        "delta": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1,
+    "meanDelta": 0
+  }
+}

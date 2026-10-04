@@ -1,0 +1,12 @@
+The spec leaves the language open, and that decides the folder layout, the entry point, the build/typecheck command and the test runner. I need your answer before I write any planning file.
+
+**Which language should linkcheck use?**
+
+1. **Go 1.23.** Entry point `cmd/linkcheck/main.go`, packages under `internal/`, `go vet ./...` / `go build ./...` as the compile check, `go test ./...` for tests, and a single static binary.
+2. **TypeScript on Node.js 22.** Entry point `src/cli.ts`, `tsc` as the compile check, `node --test` (through `npm test`) for tests. This needs a new `package.json`. The last commit removed one (`5eff702 chore: drop package.json`), so I'd recreate it with `typescript` as the only dev dependency.
+
+I'd go with **Go**. The spec's concurrency rules (at most 8 requests at once, at most 2 per host, a 10-second timeout, each URL checked once) map directly onto goroutines, a semaphore and `net/http` in the standard library, with no dependencies. The shipped binary is also simpler.
+
+On size: I expect the finished tool to come in **well under 2,000 source lines**, probably around 700–900. That puts it in the 1–2 task band. I'll still write the full plan, but at that size one session would likely be cheaper than running the pipeline. I'll repeat that at hand-over so you can choose then.
+
+Your repo and git identity (`Eval User`) are set up, so nothing else is blocking. Tell me Go or TypeScript and I'll start planning.

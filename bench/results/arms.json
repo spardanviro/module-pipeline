@@ -1,0 +1,17 @@
+[
+  {
+    "arm": "A-plugin",
+    "root": "C:\\Users\\Nero\\Desktop\\bench\\arms\\A-plugin",
+    "startCommit": "61734d2e111ed2a1dbab7f75292048a7225b46b1"
+  },
+  {
+    "arm": "B-single",
+    "root": "C:\\Users\\Nero\\Desktop\\bench\\arms\\B-single",
+    "startCommit": "61734d2e111ed2a1dbab7f75292048a7225b46b1"
+  },
+  {
+    "arm": "C-ultracode",
+    "root": "C:\\Users\\Nero\\Desktop\\bench\\arms\\C-ultracode",
+    "startCommit": "61734d2e111ed2a1dbab7f75292048a7225b46b1"
+  }
+]

@@ -1,0 +1,12 @@
+I've read the spec, but I need to stop before writing anything because the git setup isn't safe for the pipeline yet:
+
+1. **This folder isn't the root of its own repository.** The enclosing git repo is rooted at `/tmp/claude-eval-Nzz4E6/home`, your home directory, and this project (`home/cwd`) is just a subfolder of it. Agent worktrees are created from the repo root, and the planning commit would stage files there. That home directory holds things like `.aws/` and `.config/`, which shouldn't end up in a project commit.
+2. **The repository has no commits yet.** `main` is empty, and the pipeline needs at least one commit to branch from.
+
+Your git identity is already set (`Plugin Eval <eval@example.invalid>`), so that part is fine.
+
+**My suggestion:** run `git init` inside `/tmp/claude-eval-Nzz4E6/home/cwd` so the project gets its own repository. Then make a first commit with just the existing files (`package.json`, `.gitignore`, `docs/spec.md`). The home-directory repo stays as it is. After that I'd write the plan and stage nothing outside this folder.
+
+Should I go ahead with that? Or would you rather fix it yourself, for example by moving the project to a proper repo and restarting `/module-pipeline:plan` from there?
+
+**Cost note:** `tally` is a small CLI. A tight version is roughly 300–400 source lines, well under the 2,000-line threshold, so the plan would have 1–2 tasks. I'll still write the full plan once git is sorted out. But at this size, building it in a single session will almost certainly be cheaper than running the pipeline, and you can choose at hand-over.

@@ -1,0 +1,5 @@
+I created `NOTES.md` with a three-bullet summary of `docs/spec.md`, one line per bullet. No other files were changed.
+
+- **What it is:** tally is a Node.js 22+ command-line tool with no outside dependencies and no build step. It counts how often words appear in the files you give it, or in standard input if you give none.
+- **How it counts:** a word is a run of letters and digits, keeping apostrophes and hyphens between letters (`don't`). Words are lower-cased, counted across all inputs, sorted by count (highest first, ties alphabetical) and printed as `<count>\t<word>`.
+- **Options and errors:** the options are `--top`, `--min-length`, `--stopwords`, `--json` and `--help`. Errors go to standard error, with exit code 2 for a bad option or value and 1 for a file that can't be read.

@@ -1,0 +1,20 @@
+I read the spec, but I have to stop before writing any planning files. The git setup here doesn't meet what the pipeline needs.
+
+**What's wrong**
+- **This folder isn't the root of its own repository.** `/tmp/claude-eval-5b0V07/home/cwd` sits inside a repository whose root is the parent folder, `/tmp/claude-eval-5b0V07/home`. That parent looks like a home directory: `git status` there lists dotfiles like `.bashrc`, `.claude.json` and `.config/`. Agent worktrees are created from the repository root, so the planning would happen in the wrong place.
+- **That repository has no commits.** `main` is empty, and the pipeline needs at least one commit before it can start agents.
+- The git identity is set (`Plugin Eval <eval@example.invalid>`), so nothing is needed there.
+
+**What I suggest:** create a separate repository just for this project, then make a first commit:
+
+```
+git init -b main        # in /tmp/claude-eval-5b0V07/home/cwd
+git add package.json .gitignore docs/spec.md
+git commit -m "Initial commit: tally spec and package.json"
+```
+
+The new repository sits inside the parent one, which is fine for git, and it leaves the home-directory repository untouched. The commit would hold only the three project files, not the sandbox-placed entries in this folder (`.bashrc`, `.mcp.json`, `.claude/*` and others).
+
+Should I run those three commands? Or would you prefer to fix it yourself, for example by running `/module-pipeline:plan` from a different project root? I'll wait for your answer before writing anything.
+
+The project is very small: I'd estimate about 250–400 lines of source code for the whole thing. That's well under the 2,000-line threshold where running everything in one session is cheaper than the pipeline. I'll still write the full plan once git is fixed, and you can choose between the two at hand-over.

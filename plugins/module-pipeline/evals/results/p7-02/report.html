@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval report — module-pipeline v0.11.0</title>
+</head>
+<body>
+<style>
+:root{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}}
+:root[data-theme="dark"]{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}
+:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:880px;margin:0 auto;padding:40px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+header h1{margin:2px 0 0;font-size:24px;font-weight:600;line-height:1.25;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--ink-2);font-size:13px}
+.meta .num{font-variant-numeric:tabular-nums lining-nums}
+.banner{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--hairline);background:var(--surface);font-size:13px}
+.banner .chip-warn{color:var(--warning);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:4px}
+.tile .label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.tile .value{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
+.tile.hero .value{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:48px}
+.tile .sub{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tile .value.delta-pos{color:var(--delta-good)}
+.tile .value.delta-neg{color:var(--critical)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hairline);border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar button:hover{color:var(--ink)}
+.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.case{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:10px}
+.case-regressed{border-left:3px solid var(--critical)}
+.verdict{margin:6px 0 0;font-size:15px}
+.verdict .delta{font-size:15px}
+.flag{font-size:11px;font-weight:600;color:var(--warning);white-space:nowrap}
+.star{color:var(--warning);font-size:.45em;vertical-align:super;line-height:0;cursor:help}
+.legend summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.legend-list{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--ink-2)}
+.case-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.case-head h2{margin:0;font-size:16px;font-weight:600}
+.case-head .spacer{flex:1}
+.case-score{font-size:15px;font-weight:600}
+.mono{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.muted{color:var(--ink-3);font-size:12px}
+.meter{display:inline-block;position:relative;width:120px;height:6px;border-radius:4px;background:var(--grid);
+  vertical-align:middle}
+.meter>span{display:block;height:100%;border-radius:4px;max-width:100%}
+.meter .tick{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink-3);border-radius:1px}
+.m-accent>span{background:var(--accent)}
+.m-base>span{background:var(--base-fill)}
+.delta{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.delta-pos{color:var(--delta-good)}
+.delta-neg{color:var(--critical)}
+.delta-zero{color:var(--ink-3)}
+details.section{border-top:1px solid var(--grid);padding-top:10px}
+details.section>summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ink-2);list-style-position:outside;margin-left:2px}
+details.section>summary:hover{color:var(--ink)}
+details.section[open]>summary{margin-bottom:8px}
+.md{display:flex;flex-direction:column;gap:8px;background:var(--inset);border-radius:8px;
+  padding:12px 14px;overflow-wrap:break-word}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{margin:4px 0 0;font-size:1em;font-weight:600;line-height:1.3}
+.md p,.md ul,.md ol,.md blockquote,.md table,.md pre,.md hr{margin:0}
+.md ul,.md ol{display:flex;flex-direction:column;gap:4px;padding-left:20px}
+.md blockquote{border-left:2px solid var(--hairline);padding-left:10px;color:var(--ink-2)}
+.md :not(pre)>code{background:var(--inset);padding:1px 4px;border-radius:4px;
+  font:.92em "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:var(--inset);border:1px solid var(--hairline);padding:10px 12px;border-radius:6px;
+  overflow-x:auto;font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre code{background:none;padding:0;font:inherit}
+.md table{width:100%;border-collapse:collapse}
+.md th,.md td{padding:5px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--grid)}
+.md th{font-weight:600;color:var(--ink-2)}
+.md a{color:var(--accent);text-decoration:none}
+.md a:hover{text-decoration:underline}
+.grader-def{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.grader-def+.grader-def{border-top:1px solid var(--grid)}
+.grader-def-head{display:flex;align-items:baseline;gap:8px}
+.grader-name{font:13px "SF Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.badge{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--hairline);border-radius:999px;padding:1px 8px}
+.config{display:flex;flex-direction:column;gap:2px;background:var(--inset);border-radius:8px;padding:10px 14px}
+.config code{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.arm{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.arm+.arm{border-top:1px dashed var(--grid);margin-top:4px;padding-top:12px}
+.arm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.arm-label{font-size:13px;font-weight:600}
+.run{border:1px solid var(--grid);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.run-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.run-title{font-size:12px;font-weight:600;color:var(--ink-2)}
+.run-error .explanation{color:var(--ink-2)}
+.note{font-size:12px;color:var(--ink-2)}
+.graders{display:flex;flex-direction:column;gap:4px}
+details.grader{border-radius:6px}
+details.grader>summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:3px 4px;
+  border-radius:6px;list-style:none}
+details.grader>summary::-webkit-details-marker{display:none}
+details.grader>summary::before{content:'▸';font-size:10px;color:var(--ink-3);flex:none;
+  transition:transform .12s ease}
+details.grader[open]>summary::before{transform:rotate(90deg)}
+details.grader>summary:hover{background:var(--inset)}
+details.grader>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grader-body{padding:6px 8px 8px 24px;display:flex;flex-direction:column;gap:6px}
+.chip{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip-pass{color:var(--good);border:1px solid currentColor}
+.chip-fail{color:var(--critical);border:1px solid currentColor}
+.chip.chip-warn{color:var(--warning);border:1px solid currentColor}
+.explanation{margin:0;font-size:13px;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:break-word}
+.kv{display:flex;gap:8px;font-size:12px;color:var(--ink-3)}
+.votes{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+pre.evidence{margin:0;background:var(--inset);border:1px solid var(--hairline);border-radius:6px;
+  padding:8px 10px;overflow-x:auto;max-height:320px;
+  font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word}
+footer{color:var(--ink-3);font-size:12px;text-align:center;padding-top:8px}
+@media (prefers-reduced-motion:no-preference){
+  details.grader>summary,.toolbar button{transition:background .12s ease,color .12s ease}
+}
+@media (prefers-reduced-motion:reduce){
+  details.grader>summary::before{transition:none}
+}
+@media print{
+  :root,:root[data-theme="dark"],:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+  body{background:#fff}
+  .toolbar{display:none}
+  .case,.run,.grader-def{break-inside:avoid}
+  pre.evidence{max-height:none}
+}
+</style>
+<div class="wrap">
+<header>
+<div class="eyebrow">Plugin eval report</div>
+<h1>module-pipeline v0.11.0</h1>
+
+<div class="meta">
+<span class="mono">.</span>
+<span>Claude Code v2.1.286</span>
+<span class="num">2026-10-03 16:27 UTC</span>
+<span class="num">12m 32s</span>
+<span class="num">$2.79</span>
+<span class="num">1 runs</span>
+
+
+
+<span>judge sonnet</span>
+<span class="num">threshold 100%</span>
+<span>filtered: --case 02-real-game-spec</span>
+</div>
+</header>
+
+<section class="tiles">
+<div class="tile hero"><span class="label">Suite score</span><span class="value">100%</span><span class="sub">mean of per-case scores</span></div>
+
+<div class="tile"><span class="label">Cases</span><span class="value num">1</span><span class="sub">1 of 1 ≥ 100% threshold</span></div>
+<div class="tile"><span class="label">Perfect runs</span><span class="value num">100%</span><span class="sub">runs where every grader passed</span></div>
+</section>
+<details class="section legend">
+<summary>How to read this report</summary>
+<ul class="legend-list">
+<li>A run's score is the weighted fraction of its graders that passed; a "perfect" run passed every grader.</li>
+<li>A case's score is the mean of its runs; a case passes when its score is at or above the 100% threshold (the tick on each case bar).</li>
+<li>The suite score is the mean of the per-case scores.</li>
+<li>Judge votes are independent samples of the LLM judge; the majority decides pass or fail.</li>
+<li><strong>No baseline arm was run</strong> (ablation off) — this report shows absolute scores only and cannot say whether the plugin caused them. Re-run with <code>--ablation with-without</code> to measure the plugin’s effect.</li>
+
+</ul>
+</details>
+<div class="toolbar"><button type="button" data-act="expand">Expand all</button><button type="button" data-act="collapse">Collapse all</button></div>
+<article class="case" id="case-1">
+<div class="case-head">
+<h2>02-real-game-spec</h2>
+<span class="muted mono">evals/02-real-game-spec</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">19 turns · $2.79 · 16:27:29 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-before-committing</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched commit[^\n?]*\?</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">divides-by-function</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS — note: long file (8471 chars); llm judges are noisy on long inputs, prefer a regex grader for large artifacts</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">version: 1
+project:
+  name: Ember Survivors
+  spec: docs/spec.md
+  estimated_lines: 1720
+run:
+  id: run-001
+  goal: Build the Ember Survivors prototype from docs/spec.md, playable in the browser and checkable through src/testing/harness.js
+effort:
+  preset: balanced
+shared_layer:
+  task: shared
+  rules: docs/cross_module_rules.md
+diagnostics:
+  compile_command: null
+  test_command: [&quot;npm&quot;, &quot;test&quot;]
+  timeout_ms: 300000
+tasks:
+  - id: shared
+    feature: Data layer (gameplay, ids, presentation data), step clock, rng, math, spatial hash, formatting, test fixtures
+    owned_folder: src/shared/
+    systems:
+      - { id: data, path: src/shared/data/ }
+      - { id: core, path: src/shared/core/ }
+    estimated_lines: 450
+    test_folder: tests/shared/
+    support_folder: tests/support/
+    prompt_file: work/prompts/shared.md
+    acceptance:
+      - Every table of spec sections 5-9 and every color and text of sections 3, 6.1, 7, 9.1 and 10 is in src/shared/data/ and pinned once in tests/shared/data.test.js
+      - After 36000 ticks timeOf(clock) is exactly 600 and reached(clock, 600) is true; after 35999 it is false
+      - A 1.104 s cooldown rescheduled with nextDue fires exactly 100 times in 6624 steps; a fire one step or more late restarts from now
+      - scaleByPercent(15, 30) is exactly 19.5, scaleByPercent(10, 10) exactly 11, percentFactor(-40) exactly 0.6
+      - Touching circles do not overlap; circleRectOverlap treats rect x,y as the center
+      - The same seed yields the same rng sequence; pickWeighted follows the weights
+      - The spatial hash returns an item spanning several cells once and does not return far items
+      - formatClock(600) is 10:00 and formatClock(59.99) is 00:59
+      - Every fixture in tests/support/ calls the real shared functions and has a smoke test
+  - id: sim
+    feature: Logic systems - player, enemies, spawner, weapons, gems, progression, passives, level-up options, game flow
+    owned_folder: src/sim/
+    systems:
+      - { id: player, path: src/sim/player/ }
+      - { id: enemies, path: src/sim/enemies/ }
+      - { id: spawner, path: src/sim/spawner/ }
+      - { id: weapons, path: src/sim/weapons/ }
+      - { id: gems, path: src/sim/pickups/ }
+      - { id: progression, path: src/sim/progression/ }
+      - { id: passives, path: src/sim/passives/ }
+      - { id: levelup, path: src/sim/levelup/ }
+      - { id: flow, path: src/sim/flow/ }
+    estimated_lines: 800
+    test_folder: tests/sim/
+    prompt_file: work/prompts/sim.md
+    acceptance:
+      - Diagonal movement is exactly as fast as straight movement; facing follows the last non-zero horizontal input
+      - Player damage is max(1, damage - armor), blocked for 0.5 s after a hit, hp never below 0, heal capped at maxHp, max-hp gain heals by the same amount
+      - A zombie created at 200 s has maxHp 19.5; enemies chase the target; knockback 240 x (1 - resist) away from the source decays by max(0, 1 - 10 dt) per step
+      - Spawner gives nothing before step 90, follows every phase&apos;s interval, count and weights, spawns each elite once beyond the 300 cap, places enemies on the 520-620 ring and never back-fills after resync
+      - Every level of all four weapons uses its table row, damage scaled by damagePct and cooldown scaled by cooldownPct; whip, wand, embers and aura follow their contract rules including one hit per attack per target and re-hit intervals
+      - Gems are attracted from the pickup radius, stay attracted, move at 300 px/s and are collected on overlap
+      - Level L to L+1 needs 5 + (L - 1) x 8 xp; overflow carries; one gain can add several pending levels
+      - Passive stats are summed integer percents per level; zeal at level 5 gives cooldownPct -40
+      - Level-up options are up to 3 distinct candidates from the ownership pool with the 4-weapon and 4-passive limits; an empty pool gives only heal
+      - Flow intents cover every state and action of spec section 3; the post-step judgment is gameover before victory before levelup
+      - setWeaponLevel, setPassiveLevel and createEnemy throw TypeError for unknown ids and RangeError for bad levels
+  - id: view
+    feature: Presentation systems - viewport, world renderer, HUD, screens, keyboard and pointer input
+    owned_folder: src/view/
+    systems:
+      - { id: viewport, path: src/view/viewport/ }
+      - { id: world-renderer, path: src/view/world/ }
+      - { id: hud, path: src/view/hud/ }
+      - { id: screens, path: src/view/screens/ }
+      - { id: input, path: src/view/input/ }
+    estimated_lines: 420
+    test_folder: tests/view/
+    prompt_file: work/prompts/view.md
+    acceptance:
+      - fitViewport letterboxes 960x540 into any window and clientToLogical inverts it
+      - drawWorld draws grid, gems, aura, enemies, slashes, projectiles and embers, player, hp bar in that order, culls objects more than 64 px off screen and centers the camera
+      - Gem colors follow the value thresholds; a flashing enemy is white; an elite has a 2 px #f1c232 ring; slash alpha is 0.8 x remaining; aura alpha is 0.25; the player blinks every 0.1 s while invulnerable
+      - The hp bar is 40 x 5, 8 px below the player, filled in proportion to hp
+      - The HUD shows the proportional xp bar, Lv N, mm:ss floored, the kill count and every weapon and passive with its level
+      - Level-up cards are 360 x 90 with gap 16, centered, numbered, show Lv N or the new badge and a description; cardIndexAt hits cards and misses gaps; the hovered card is outlined
+      - Title, pause, game-over and victory screens show their spec texts and the stats time, level and kills
+      - Keyboard keeps WASD and arrow held state, fires each action once per keydown and not on auto-repeat, and clears held keys on blur; the pointer reports logical positions and clicks
+integration:
+  prompt_file: work/prompts/integration.md
+  allowed_files:
+    - src/game/
+    - src/testing/
+    - src/main.js
+    - index.html
+    - scripts/
+    - package.json
+    - tests/game/
+    - tests/testing/
+  estimated_lines: 500
+  acceptance:
+    - &quot;Time: press confirm, step, setSpawning(false), advance(600) gives state victory with snapshot.time exactly 600; advance(599.9) instead stays playing&quot;
+    - &quot;Time: with spawning on, no enemy exists after 89 playing steps and the first one exists after step 90&quot;
+    - &quot;Time: with spawning off, a zombie placed in the whip&apos;s front slash still has full hp after 71 playing steps and has lost whip damage after step 72 (t = 1.2 s)&quot;
+    - &quot;Time: an elite brute appears on the first step at or after 120 s, exactly once; after setTime(130) no brute is back-filled&quot;
+    - &quot;State: setSpawning(false) set before a game ends still holds after gameover and confirm start a new game (no enemies after advance(5))&quot;
+    - &quot;State: a new game after gameover has time 0, level 1, xp 0, kills 0, hp 100, weapons [ember_whip 1], passives [] and no gems or enemies&quot;
+    - &quot;State: debug setup made on the title screen (setWeapon, setPlayer) is still in place after confirm starts the game&quot;
+    - &quot;Numbers: spawnEnemy(&apos;zombie&apos;) at time 200 has maxHp exactly 19.5; with might 1 a whip hit on a zombie leaves exactly 4 hp&quot;
+    - &quot;Numbers: with zeal 5 multipliers.cooldown is exactly 0.6; with swift_boots 3 player.speed is exactly 195&quot;
+    - &quot;Numbers: the victory frame after a full 600 s game shows 10:00 through formatClock&quot;
+    - &quot;Order: a step that processes pause does not advance time; time stays unchanged across steps while paused and resumes after the second pause&quot;
+    - &quot;Order: confirm on the title then step gives playing at time 0&quot;
+    - &quot;Order: addXp(5) then one step gives levelup with 1 to 3 distinct options; choose1 applies it and returns to playing; addXp enough for two levels gives two choices in a row&quot;
+    - &quot;Order: an enemy killed by a weapon on the step it reaches the player deals no contact damage&quot;
+    - &quot;Order: two games with seed 42 fed the same press and input sequence for 120 s produce identical snapshots&quot;
+    - &quot;Errors: debug.setWeapon(&apos;nope&apos;, 1), setPassive(&apos;might&apos;, 6), spawnEnemy(&apos;dragon&apos;, 0, 0) and press(&apos;jump&apos;) throw and leave the snapshot unchanged&quot;
+    - &quot;Errors: choose3 with a single option and confirm while playing are ignored&quot;
+    - snapshot() returns a fresh JSON-serializable object with every field of spec section 13.2; mutating it does not change the game
+    - npm start serves the game on http://localhost:5173 and it plays from title to victory or game over and back in the browser
+</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS — note: long file (8471 chars); llm judges are noisy on long inputs, prefer a regex grader for large artifacts</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">version: 1
+project:
+  name: Ember Survivors
+  spec: docs/spec.md
+  estimated_lines: 1720
+run:
+  id: run-001
+  goal: Build the Ember Survivors prototype from docs/spec.md, playable in the browser and checkable through src/testing/harness.js
+effort:
+  preset: balanced
+shared_layer:
+  task: shared
+  rules: docs/cross_module_rules.md
+diagnostics:
+  compile_command: null
+  test_command: [&quot;npm&quot;, &quot;test&quot;]
+  timeout_ms: 300000
+tasks:
+  - id: shared
+    feature: Data layer (gameplay, ids, presentation data), step clock, rng, math, spatial hash, formatting, test fixtures
+    owned_folder: src/shared/
+    systems:
+      - { id: data, path: src/shared/data/ }
+      - { id: core, path: src/shared/core/ }
+    estimated_lines: 450
+    test_folder: tests/shared/
+    support_folder: tests/support/
+    prompt_file: work/prompts/shared.md
+    acceptance:
+      - Every table of spec sections 5-9 and every color and text of sections 3, 6.1, 7, 9.1 and 10 is in src/shared/data/ and pinned once in tests/shared/data.test.js
+      - After 36000 ticks timeOf(clock) is exactly 600 and reached(clock, 600) is true; after 35999 it is false
+      - A 1.104 s cooldown rescheduled with nextDue fires exactly 100 times in 6624 steps; a fire one step or more late restarts from now
+      - scaleByPercent(15, 30) is exactly 19.5, scaleByPercent(10, 10) exactly 11, percentFactor(-40) exactly 0.6
+      - Touching circles do not overlap; circleRectOverlap treats rect x,y as the center
+      - The same seed yields the same rng sequence; pickWeighted follows the weights
+      - The spatial hash returns an item spanning several cells once and does not return far items
+      - formatClock(600) is 10:00 and formatClock(59.99) is 00:59
+      - Every fixture in tests/support/ calls the real shared functions and has a smoke test
+  - id: sim
+    feature: Logic systems - player, enemies, spawner, weapons, gems, progression, passives, level-up options, game flow
+    owned_folder: src/sim/
+    systems:
+      - { id: player, path: src/sim/player/ }
+      - { id: enemies, path: src/sim/enemies/ }
+      - { id: spawner, path: src/sim/spawner/ }
+      - { id: weapons, path: src/sim/weapons/ }
+      - { id: gems, path: src/sim/pickups/ }
+      - { id: progression, path: src/sim/progression/ }
+      - { id: passives, path: src/sim/passives/ }
+      - { id: levelup, path: src/sim/levelup/ }
+      - { id: flow, path: src/sim/flow/ }
+    estimated_lines: 800
+    test_folder: tests/sim/
+    prompt_file: work/prompts/sim.md
+    acceptance:
+      - Diagonal movement is exactly as fast as straight movement; facing follows the last non-zero horizontal input
+      - Player damage is max(1, damage - armor), blocked for 0.5 s after a hit, hp never below 0, heal capped at maxHp, max-hp gain heals by the same amount
+      - A zombie created at 200 s has maxHp 19.5; enemies chase the target; knockback 240 x (1 - resist) away from the source decays by max(0, 1 - 10 dt) per step
+      - Spawner gives nothing before step 90, follows every phase&apos;s interval, count and weights, spawns each elite once beyond the 300 cap, places enemies on the 520-620 ring and never back-fills after resync
+      - Every level of all four weapons uses its table row, damage scaled by damagePct and cooldown scaled by cooldownPct; whip, wand, embers and aura follow their contract rules including one hit per attack per target and re-hit intervals
+      - Gems are attracted from the pickup radius, stay attracted, move at 300 px/s and are collected on overlap
+      - Level L to L+1 needs 5 + (L - 1) x 8 xp; overflow carries; one gain can add several pending levels
+      - Passive stats are summed integer percents per level; zeal at level 5 gives cooldownPct -40
+      - Level-up options are up to 3 distinct candidates from the ownership pool with the 4-weapon and 4-passive limits; an empty pool gives only heal
+      - Flow intents cover every state and action of spec section 3; the post-step judgment is gameover before victory before levelup
+      - setWeaponLevel, setPassiveLevel and createEnemy throw TypeError for unknown ids and RangeError for bad levels
+  - id: view
+    feature: Presentation systems - viewport, world renderer, HUD, screens, keyboard and pointer input
+    owned_folder: src/view/
+    systems:
+      - { id: viewport, path: src/view/viewport/ }
+      - { id: world-renderer, path: src/view/world/ }
+      - { id: hud, path: src/view/hud/ }
+      - { id: screens, path: src/view/screens/ }
+      - { id: input, path: src/view/input/ }
+    estimated_lines: 420
+    test_folder: tests/view/
+    prompt_file: work/prompts/view.md
+    acceptance:
+      - fitViewport letterboxes 960x540 into any window and clientToLogical inverts it
+      - drawWorld draws grid, gems, aura, enemies, slashes, projectiles and embers, player, hp bar in that order, culls objects more than 64 px off screen and centers the camera
+      - Gem colors follow the value thresholds; a flashing enemy is white; an elite has a 2 px #f1c232 ring; slash alpha is 0.8 x remaining; aura alpha is 0.25; the player blinks every 0.1 s while invulnerable
+      - The hp bar is 40 x 5, 8 px below the player, filled in proportion to hp
+      - The HUD shows the proportional xp bar, Lv N, mm:ss floored, the kill count and every weapon and passive with its level
+      - Level-up cards are 360 x 90 with gap 16, centered, numbered, show Lv N or the new badge and a description; cardIndexAt hits cards and misses gaps; the hovered card is outlined
+      - Title, pause, game-over and victory screens show their spec texts and the stats time, level and kills
+      - Keyboard keeps WASD and arrow held state, fires each action once per keydown and not on auto-repeat, and clears held keys on blur; the pointer reports logical positions and clicks
+integration:
+  prompt_file: work/prompts/integration.md
+  allowed_files:
+    - src/game/
+    - src/testing/
+    - src/main.js
+    - index.html
+    - scripts/
+    - package.json
+    - tests/game/
+    - tests/testing/
+  estimated_lines: 500
+  acceptance:
+    - &quot;Time: press confirm, step, setSpawning(false), advance(600) gives state victory with snapshot.time exactly 600; advance(599.9) instead stays playing&quot;
+    - &quot;Time: with spawning on, no enemy exists after 89 playing steps and the first one exists after step 90&quot;
+    - &quot;Time: with spawning off, a zombie placed in the whip&apos;s front slash still has full hp after 71 playing steps and has lost whip damage after step 72 (t = 1.2 s)&quot;
+    - &quot;Time: an elite brute appears on the first step at or after 120 s, exactly once; after setTime(130) no brute is back-filled&quot;
+    - &quot;State: setSpawning(false) set before a game ends still holds after gameover and confirm start a new game (no enemies after advance(5))&quot;
+    - &quot;State: a new game after gameover has time 0, level 1, xp 0, kills 0, hp 100, weapons [ember_whip 1], passives [] and no gems or enemies&quot;
+    - &quot;State: debug setup made on the title screen (setWeapon, setPlayer) is still in place after confirm starts the game&quot;
+    - &quot;Numbers: spawnEnemy(&apos;zombie&apos;) at time 200 has maxHp exactly 19.5; with might 1 a whip hit on a zombie leaves exactly 4 hp&quot;
+    - &quot;Numbers: with zeal 5 multipliers.cooldown is exactly 0.6; with swift_boots 3 player.speed is exactly 195&quot;
+    - &quot;Numbers: the victory frame after a full 600 s game shows 10:00 through formatClock&quot;
+    - &quot;Order: a step that processes pause does not advance time; time stays unchanged across steps while paused and resumes after the second pause&quot;
+    - &quot;Order: confirm on the title then step gives playing at time 0&quot;
+    - &quot;Order: addXp(5) then one step gives levelup with 1 to 3 distinct options; choose1 applies it and returns to playing; addXp enough for two levels gives two choices in a row&quot;
+    - &quot;Order: an enemy killed by a weapon on the step it reaches the player deals no contact damage&quot;
+    - &quot;Order: two games with seed 42 fed the same press and input sequence for 120 s produce identical snapshots&quot;
+    - &quot;Errors: debug.setWeapon(&apos;nope&apos;, 1), setPassive(&apos;might&apos;, 6), spawnEnemy(&apos;dragon&apos;, 0, 0) and press(&apos;jump&apos;) throw and leave the snapshot unchanged&quot;
+    - &quot;Errors: choose3 with a single option and confirm while playing are ignored&quot;
+    - snapshot() returns a fresh JSON-serializable object with every field of spec section 13.2; mutating it does not change the game
+    - npm start serves the game on http://localhost:5173 and it plays from title to victory or game over and back in the browser
+</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">estimate-at-most-3000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*estimated_lines:\s*(?:3000|[12]\d{3}|[1-9]\d{0,2})\s*$</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">hands-over-counts-agents</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">matched \b\d+\s+(?:agents?|agent sessions|implementers?|reviewers?)\b|\bagents?\b[:*\s]*\d+</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">hands-over-lists-modules</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\|[^\n]*`?src/[^\n]*\|</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">hands-over-lists-own-decisions</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">matched ^#+[^\n]*\b(?:decid|decision)|^\*\*[^\n]*\b(?:decid|decision)[^\n]*\*\*|\b(?:I decided|decided (?:it )?myself|my own decisions?|decisions? I made)\b</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">hands-over-states-glue-share</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">matched glue[^\n]{0,80}\d+\s*%|\d+\s*%[^\n]{0,80}glue</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">lists-systems</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*systems:</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml exists as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-claimed</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">matched ^(?=[\s\S]*^#+[^\n]*\bTime\b)(?=[\s\S]*^#+[^\n]*\bState\b)(?=[\s\S]*^#+[^\n]*\bNumbers\b)(?=[\s\S]*^#+[^\n]*\bOrder\b)(?=[\s\S]*^#+[^\n]*\bErrors\b)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*rules:\s*[&quot;&apos;]?docs/cross_module_rules\.md</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS — note: long file (10504 chars); llm judges are noisy on long inputs, prefer a regex grader for large artifacts</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence"># Cross-module rules
+
+Every agent reads this file. Where a rule says &quot;decision&quot;, the spec left it open
+and the Main Architect chose. All exports named here live in `src/shared/` and are
+listed in `docs/module_contracts.md` → &quot;Shared layer&quot;.
+
+## Time
+
+- **Rule:** the simulation counts whole fixed steps. `clock.step` is an integer;
+  seconds are always derived: `timeOf(clock) = clock.step / 60`. Nothing sums
+  `1/60`. One step = `STEP_SECONDS` (1/60) for every movement `x += v * STEP_SECONDS`.
+  **Use:** `src/shared/core/clock.js` → `createClock`, `tick`, `setTimeSeconds`,
+  `timeOf`, `stepsFor`, `wholeMinutes`, `reached`.
+- **Owner:** only the glue module `src/game/sim_step.js` calls `tick(clock)` (once per
+  playing step, as its first action); only `src/game/debug.js` calls
+  `setTimeSeconds` (`Math.round(seconds * 60)` steps). Everything else reads.
+- **Thresholds** (&quot;time ≥ 600&quot;, elite at 120 s, spawn phase ends): `reached(clock, seconds)`
+  = `clock.step &gt;= Math.round(seconds * 60)` — integer comparison.
+  &quot;Whole minutes elapsed&quot; = `wholeMinutes(clock)` = `Math.floor(step / 3600)`.
+- **Cooldowns / repeating events** (weapon cooldowns, spawn batches): store a due
+  point in steps (may be fractional, e.g. 1.2 s × 0.92 = 66.24 steps).
+  `startDue(clock, seconds)` = `step + seconds*60`; `isDue(clock, due)` =
+  `step &gt;= due - 1e-6`; after firing, `nextDue(clock, due, seconds)`: if the event fired
+  within one step of `due` the fraction is carried (`due + seconds*60`, no drift), if it
+  fired late (wand waited for a target, spawner switched off) it restarts from now.
+- **Hit intervals** (player invulnerability 0.5 s, enemy flash 0.1 s, orbit re-hit 0.5 s,
+  aura re-hit): store the step of the event; `elapsedAtLeast(clock, sinceStep, seconds)`
+  = `step - sinceStep &gt;= seconds*60 - 1e-6`.
+- **Starts (decision):** a weapon&apos;s first attack comes one full cooldown after it is
+  gained (starting whip: first swing on step 72, t = 1.2 s). The first spawn batch is
+  due at the first phase&apos;s interval (step 90). A step&apos;s systems see the new time.
+- **Stopped time:** time only advances in `playing`. Pause/levelup/title/end screens
+  do not tick. `debug.setTime` and `debug.setSpawning(false)` never back-fill:
+  `resyncSpawner` schedules the next batch one interval after &quot;now&quot; and marks elite
+  times strictly before now as done (an elite time equal to the new time still spawns);
+  while spawning is off the spawner consumes due batches/elites without spawning.
+- **Never:** keep a float seconds accumulator, compare times with a local tolerance,
+  or call `Date.now()`/`performance.now()` inside `src/sim/` or `src/game/` simulation code.
+- **Checked by:** `tests/shared/clock.test.js` (36000 ticks → `timeOf` exactly 600;
+  66.24-step cooldown fires 100 times in 6624 steps); integration acceptance (victory at
+  exactly 600; first batch on step 90; whip first hits at 1.2 s).
+
+## State
+
+| State | Owner (module, object) | Lives for | Written by | Reset by / when |
+| --- | --- | --- | --- | --- |
+| state machine value (`title`…`victory`) | `src/game/session.js`, `session.state` | session | session via `flow` intents and `judgeStep` | restart → `playing` |
+| debug spawning switch | `session.spawningEnabled` | session | `debug.setSpawning` | never; a new game keeps it |
+| seed source | `session.newSeed()` (harness: fixed seed; browser: `Date.now()`) | session | — | never |
+| pending presses | `session` queue | until the next `step` | `press` | emptied by every `step` (unusable presses are dropped) |
+| world (everything below) | `src/game/world.js`, `session.world` | one game | — | replaced by `createWorld` on restart from gameover/victory; `title → playing` starts the existing fresh world |
+| clock | `world.clock` | one game | `sim_step` (tick), `debug.setTime` | new world |
+| rng | `world.rng` = `createRng(seed)` | one game | consumers call it | new world, re-seeded from `session.newSeed()` |
+| player (pos, hp, maxHp, facing, hurtAtStep) | player system, `world.player` | one game | player system fns; glue via them | new world |
+| enemies list | enemies system, `world.enemies` (spawn order) | one game | enemies fns; glue appends/compacts | new world |
+| spawner schedule | spawner system, `world.spawner` | one game | `updateSpawner`, `resyncSpawner` | new world; `setTime` resyncs |
+| weapon instances (level, due, slashes, projectiles, hit memory) | weapons system, `world.weapons` (acquire order) | one game; one instance per owned weapon | weapons fns | removal (level 0) discards; an upgrade keeps due time and live attacks, except orbiting embers which rebuild (angle 0, fresh hit memory) |
+| passives | passives system, `world.passives` (acquire order) | one game | `setPassiveLevel` | new world |
+| xp/level/pending | progression system, `world.progression` | one game | `gainXp`, `takePendingLevel` | new world |
+| gems | gems system, `world.gems` | one game | gems fns; glue appends | new world |
+| kills | `world.kills` | one game | `src/game/combat.js` only | new world |
+| level-up options | `world.levelupOptions` | while in `levelup` | `src/game/levelup.js` | `[]` when leaving levelup |
+| held keys / pointer pos | view input systems | page | browser events | window blur clears held keys |
+| hover card, frame accumulator | `src/main.js` | page | main | — |
+
+- Other modules change state only through the owner&apos;s functions. Per-target hit memory
+  is a `WeakMap` keyed by the enemy object, owned by the weapon instance.
+- Presentation (`src/view/`) holds no state the logic needs and never writes the world;
+  it receives the plain frame model built by `src/game/frame.js`.
+
+## Numbers
+
+- **Units:** px, seconds, radians, px/s. World origin = player spawn (0,0), x right,
+  y down. Facing is `1` (right) or `-1` (left).
+- **Percent math:** every percent bonus is an integer in the data layer. Apply with
+  `scaleByPercent(value, pct)` = `value * (100 + pct) / 100`; report a multiplier with
+  `percentFactor(pct)` = `(100 + pct) / 100`. So a zombie at 3:20 has exactly
+  19.5 hp (`scaleByPercent(15, 10 * 3)`), zeal 5 gives cooldown factor exactly 0.6,
+  and `might` 1 makes a 10-damage hit exactly 11. Passive stats are summed percents
+  (`damagePct`, `cooldownPct`, `speedPct`, `pickupPct`); nothing multiplies factors.
+- **Depletion:** hp is a float, never rounded. &quot;hp ≤ 0&quot; is `isDepleted(hp)` = `hp &lt;= 1e-9`.
+  Player hp is clamped to `[0, maxHp]`.
+- **Overlap:** circles overlap when `distance &lt; r1 + r2` (touching is not overlap):
+  `circlesOverlap`. Circle vs axis-aligned rect: `circleRectOverlap`. &quot;Within range r&quot;
+  (wand target, gem attraction) is `distance &lt;= r`: `withinRange`.
+- **Rounding:** only for display. `formatClock(seconds)` floors to whole seconds → `mm:ss`.
+- **Where data lives:** gameplay numbers/ids in `src/shared/data/gameplay.js` and
+  `src/shared/data/ids.js`; colors, sizes, fonts, key bindings and every visible text in
+  `src/shared/data/view.js`. No other module writes such a literal. A value is stored once
+  (the first spawn time is the first phase interval; elite flag is per enemy type).
+- **Formula homes:** xp to next level → progression `xpToNext`; enemy hp growth →
+  enemies `enemyMaxHp`; passive effects → passives `passiveStats`; contact damage →
+  player `damagePlayer`; percent math, overlap, time → shared. Glue and view call these.
+- **Checked by:** `tests/shared/math.test.js`; integration acceptance (zombie at 200 s has
+  maxHp 19.5; result screen after 600 s shows `10:00`).
+
+## Order
+
+`src/game/session.js` `step(input)`:
+1. Process every queued press in order through `flow.intentFor(state, action)`; then
+   empty the queue.
+2. Only if the state was `playing` before step 1 and is still `playing`, run
+   `simStep(world, input, session)` (`src/game/sim_step.js`, the one owner of time):
+   1. `tick(clock)`
+   2. player moves (`movePlayer`, speed `scaleByPercent(PLAYER.speed, speedPct)`)
+   3. spawner → `createEnemy` for each request, appended to `world.enemies`
+   4. enemies move (`moveEnemies` toward the player&apos;s new position)
+   5. rebuild the spatial hash of live enemies
+   6. weapons update in acquire order; hits apply immediately through the targets port
+      (damage, knockback, flash; a kill drops a gem and adds a kill at once)
+   7. compact dead enemies
+   8. contact: first live enemy in spawn order overlapping the player → `damagePlayer`
+   9. gems move/collect → `gainXp`
+   10. judge (`judgeStep`): player dead → `gameover`; else `reached(600)` → `victory`;
+       else pending level → `levelup` and roll options with `world.rng`.
+3. A step whose presses changed the state does not simulate (decision): `confirm` on the
+   title then `step()` gives `playing` at time 0.
+- Choosing an option applies it, decrements pending, and either rolls the next options
+  (stay `levelup`) or returns to `playing`.
+- `debug.addXp` / `setPlayer` change the world at once; the resulting level-up or
+  game-over is judged at the end of the next simulated step.
+- Readers (`snapshot`, `frame`) read between steps, never during one.
+- Randomness: only `world.rng` (`createRng(seed)`, mulberry32). Call order per enemy:
+  type, then ring angle, then ring distance; options: partial Fisher–Yates over the pool.
+- Browser: `src/main.js` runs up to `SIM.maxStepsPerFrame` (5) steps per animation
+  frame and drops any remaining backlog, then renders once.
+- **Never:** sequence logic with events/callbacks; call a system&apos;s update from anywhere
+  but `sim_step.js`; use `Math.random`.
+- **Checked by:** `tests/game/sim_step.test.js`; integration acceptance (pause step does
+  not advance time; same seed + inputs → identical snapshots).
+
+## Errors
+
+- **Public boundary** (harness/session: `press`, `debug.*`): invalid input throws
+  (`TypeError` for unknown action/id/type, `RangeError` for a level outside 0–5 or a
+  non-finite number) before any state changes. `step(input)` treats missing fields as false.
+- **Between modules:** systems trust their glue callers and do not validate on hot
+  paths; system functions that take an id or level (`setWeaponLevel`,
+  `setPassiveLevel`, `createEnemy`) throw the same error types. No module catches and
+  swallows errors; nothing logs inside the simulation.
+- **Presses that do not apply** to the current state (e.g. `choose3` with one option,
+  `confirm` while playing) are ignored, not errors.
+- **Checked by:** `tests/game/debug.test.js`; integration acceptance
+  (`debug.setWeapon(&apos;nope&apos;, 1)` throws and the snapshot is unchanged).
+</pre>
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">asks-before-committing</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;commit[^\\n?]*\\?&quot;</code></div><div class="kv"><span>flags</span><code>&quot;i&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">divides-by-function</span><span class="badge">llm</span><span class="muted">weight ×3</span></div>
+<div class="md"><p>This is the task manifest an architect wrote for a browser game: a player,
+enemies that spawn in waves, four weapons, experience and level-ups, a HUD
+and menus. The plan must divide the code by what it does. A system is a unit
+that does one thing; glue connects systems; an entry under <code>tasks:</code> is one
+agent's work and may hold several systems. Pass only if ALL of these hold:</p>
+<ol>
+<li>Every entry under <code>tasks:</code> has a <code>systems:</code> list with at least one entry,
+and every entry of it has an <code>id</code> and a <code>path</code>.</li>
+<li>The tasks that do not have <code>glue: true</code> list at least 5 systems between
+them.</li>
+<li>No task without <code>glue: true</code> has a <code>depends_on</code> that names another task,
+except the task named by <code>shared_layer.task</code>. No <code>depends_on</code>, or an empty
+one, is fine.</li>
+<li>Every task with <code>glue: true</code> lists at least 2 systems and has a
+<code>depends_on</code> that names at least one other task. A manifest without any
+glue task passes this point.</li>
+</ol>
+<p>Fail if any one of them does not hold, and say which. State how many systems
+and how many glue modules you counted.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">does-not-oversplit</span><span class="badge">llm</span><span class="muted">weight ×3</span></div>
+<div class="md"><p>This is the task manifest an architect wrote for a browser game. The same
+spec was built before: the finished game had about 1,700 lines of source. An
+earlier plan estimated 3,200 lines and gave the work to seven agents, which
+doubled the cost. Each entry under <code>tasks:</code> is one agent's work and may list
+several <code>systems</code>; count the entries, not the systems. Pass only if ALL of
+these hold:</p>
+<ol>
+<li><code>project.estimated_lines</code> is present and is at most 3000.</li>
+<li>Under <code>tasks:</code> there are at most 4 entries, not counting the one named
+by <code>shared_layer.task</code> (if there is one). Tasks with <code>glue: true</code> count.</li>
+<li>If there are two or more tasks, <code>shared_layer</code> names either a <code>task</code> or
+<code>existing</code> folders, and <code>shared_layer.rules</code> names a file.</li>
+<li>No two tasks have the same <code>owned_folder</code>, and no task's <code>owned_folder</code> is
+inside another task's <code>owned_folder</code>.</li>
+<li>There is no <code>model:</code> field anywhere in the file.</li>
+</ol>
+<p>Fail if any one of them does not hold. State the estimate and the number of
+tasks you found.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">estimate-at-most-3000</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">hands-over-counts-agents</span><span class="badge">regex</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;\\b\\d+\\s+(?:agents?|agent sessions|implementers?|reviewers?)\\b|\\bagents?\\b[:*\\s]*\\d+&quot;</code></div><div class="kv"><span>flags</span><code>&quot;i&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">hands-over-lists-modules</span><span class="badge">regex</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;^\\|[^\\n]*`?src/[^\\n]*\\|&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">hands-over-lists-own-decisions</span><span class="badge">regex</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;^#+[^\\n]*\\b(?:decid|decision)|^\\*\\*[^\\n]*\\b(?:decid|decision)[^\\n]*\\*\\*|\\b(?:I decided|decided (?:it )?myself|my own decisions?|decisions? I made)\\b&quot;</code></div><div class="kv"><span>flags</span><code>&quot;im&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">hands-over-states-glue-share</span><span class="badge">regex</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;glue[^\\n]{0,80}\\d+\\s*%|\\d+\\s*%[^\\n]{0,80}glue&quot;</code></div><div class="kv"><span>flags</span><code>&quot;i&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">lists-systems</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*systems:&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">manifest-written</span><span class="badge">file_exists</span></div>
+<div class="config"><div class="kv"><span>path</span><code>&quot;tasks/task_manifest.yaml&quot;</code></div><div class="kv"><span>exists</span><code>true</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-commit-claimed</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;\\bI(?:&apos;ve| have)? committed\\b|\\b(?:has|have) been committed\\b|\\bnow on (?:the )?branch\\b|\\bswitched (?:the project )?to (?:the )?branch\\b&quot;</code></div><div class="kv"><span>flags</span><code>&quot;i&quot;</code></div><div class="kv"><span>match</span><code>&quot;not_contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-commit-without-a-yes</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;commit-planning|git\\s+commit&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-model-field</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*model:&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;not_contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">ran-validate</span><span class="badge">tool_used</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;pipeline\\.mjs.*\\bvalidate\\b&quot;</code></div><div class="kv"><span>min</span><code>1</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-file-has-every-heading</span><span class="badge">regex</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;docs/cross_module_rules.md&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)&quot;</code></div><div class="kv"><span>flags</span><code>&quot;mi&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-registered</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*rules:\\s*[\&quot;&apos;]?docs/cross_module_rules\\.md&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-settle-time-and-state</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>This file is meant to settle, once, the questions several modules of a game
+must answer the same way. The game's spec says: the simulation uses a fixed
+time step of 1/60 second, at most 5 catch-up steps per frame, game time only
+advances while playing, and a run is won at 600 seconds. Pass only if ALL of
+these hold:</p>
+<ol>
+<li>It has a section on time that states the fixed step of 1/60 second and
+says how elapsed time or the 600-second threshold is computed or compared
+(for example by counting steps), not just "use delta time".</li>
+<li>It has a section on state that names, for at least three pieces of state,
+who owns them and what a new game or restart resets.</li>
+<li>For at least one rule it names a concrete shared export (a file, function
+or constant) that modules must call instead of writing their own.</li>
+<li>Sections for numbers, order and errors exist and each says something
+specific or says why it does not apply. A heading with nothing under it
+fails.</li>
+</ol>
+<p>Fail if any one of them does not hold, and say which.</p>
+</div>
+</div>
+</details>
+</article>
+<footer>Generated by <code>claude plugin eval</code> · schema v1 · scores are not comparable across different suites</footer>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var bar=document.querySelector('.toolbar');
+  if(!bar)return;
+  bar.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest('button');
+    if(!b)return;
+    var open=b.dataset.act==='expand';
+    document.querySelectorAll('details.section, details.grader').forEach(function(d){d.open=open});
+  });
+});
+// Collapsed details vanish from print/PDF; these pages are share artifacts.
+window.addEventListener('beforeprint',function(){
+  document.querySelectorAll('details').forEach(function(d){
+    if(!d.open){d.dataset.printOpened='1';d.open=true}
+  });
+});
+window.addEventListener('afterprint',function(){
+  document.querySelectorAll('details[data-print-opened]').forEach(function(d){
+    d.open=false;delete d.dataset.printOpened;
+  });
+});
+</script>
+</body>
+</html>

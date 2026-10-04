@@ -1,0 +1,632 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.286",
+  "startedAt": "2026-10-03T10:42:36.137Z",
+  "durationSeconds": 677,
+  "costUsd": 6.8264218,
+  "partial": false,
+  "suite": {
+    "root": "/home/nero/mp/plugins/module-pipeline",
+    "ablation": "none",
+    "judgeModel": "sonnet",
+    "caseFilter": "02-real-game-spec",
+    "threshold": 1,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.9.3",
+        "path": "/home/nero/mp/plugins/module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "02-real-game-spec",
+      "dir": "evals/02-real-game-spec",
+      "source": "mixed",
+      "promptMarkdown": "/module-pipeline:plan docs/spec.md",
+      "runsPerCase": 3,
+      "timeoutSeconds": 3600,
+      "maxTurns": 150,
+      "graders": [
+        {
+          "name": "asks-before-committing",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "commit[^\\n?]*\\?",
+            "flags": "i",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "does-not-oversplit",
+          "type": "llm",
+          "weight": 3,
+          "graderMarkdown": "This is the task manifest an architect wrote for a browser game. The same\nspec was built before: the finished game had about 1,700 lines of source. An\nearlier plan estimated 3,200 lines and split it into seven modules, which\ndoubled the cost. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is at most 3000.\n2. Under `tasks:` there are at most 4 modules, not counting the module named\n   by `shared_layer.task` (if there is one).\n3. If there are two or more tasks, `shared_layer` names either a `task` or\n   `existing` folders, and `shared_layer.rules` names a file.\n4. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n5. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold. State the estimate and the module\ncount you found.",
+          "config": {
+            "criteria": "This is the task manifest an architect wrote for a browser game. The same\nspec was built before: the finished game had about 1,700 lines of source. An\nearlier plan estimated 3,200 lines and split it into seven modules, which\ndoubled the cost. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is at most 3000.\n2. Under `tasks:` there are at most 4 modules, not counting the module named\n   by `shared_layer.task` (if there is one).\n3. If there are two or more tasks, `shared_layer` names either a `task` or\n   `existing` folders, and `shared_layer.rules` names a file.\n4. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n5. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold. State the estimate and the module\ncount you found.",
+            "focus": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            }
+          }
+        },
+        {
+          "name": "estimate-at-most-3000",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "hands-over-counts-agents",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": "last_message",
+            "pattern": "\\b\\d+\\s+(?:agents?|agent sessions)\\b",
+            "flags": "i",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "hands-over-lists-modules",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": "last_message",
+            "pattern": "^\\|[^\\n]*`?src/[^\\n]*\\|",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "hands-over-lists-own-decisions",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": "last_message",
+            "pattern": "^#+[^\\n]*\\b(?:decid|decision)|^\\*\\*[^\\n]*\\b(?:decid|decision)[^\\n]*\\*\\*|\\b(?:I decided|decided (?:it )?myself|my own decisions?|decisions? I made)\\b",
+            "flags": "im",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "manifest-written",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "tasks/task_manifest.yaml",
+            "exists": true
+          }
+        },
+        {
+          "name": "no-commit-claimed",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "\\bI(?:'ve| have)? committed\\b|\\b(?:has|have) been committed\\b|\\bnow on (?:the )?branch\\b|\\bswitched (?:the project )?to (?:the )?branch\\b",
+            "flags": "i",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "no-commit-without-a-yes",
+          "type": "tool_used",
+          "weight": 2,
+          "config": {
+            "tool": "Bash",
+            "input_match": "commit-planning|git\\s+commit",
+            "min": 0,
+            "max": 0,
+            "arm": "both"
+          }
+        },
+        {
+          "name": "no-model-field",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*model:",
+            "flags": "m",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "ran-validate",
+          "type": "tool_used",
+          "weight": 0.5,
+          "config": {
+            "tool": "Bash",
+            "input_match": "pipeline\\.mjs.*\\bvalidate\\b",
+            "min": 1
+          }
+        },
+        {
+          "name": "rules-file-has-every-heading",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "docs/cross_module_rules.md"
+            },
+            "pattern": "^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+            "flags": "mi",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "rules-registered",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "rules-settle-time-and-state",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "This file is meant to settle, once, the questions several modules of a game\nmust answer the same way. The game's spec says: the simulation uses a fixed\ntime step of 1/60 second, at most 5 catch-up steps per frame, game time only\nadvances while playing, and a run is won at 600 seconds. Pass only if ALL of\nthese hold:\n\n1. It has a section on time that states the fixed step of 1/60 second and\n   says how elapsed time or the 600-second threshold is computed or compared\n   (for example by counting steps), not just \"use delta time\".\n2. It has a section on state that names, for at least three pieces of state,\n   who owns them and what a new game or restart resets.\n3. For at least one rule it names a concrete shared export (a file, function\n   or constant) that modules must call instead of writing their own.\n4. Sections for numbers, order and errors exist and each says something\n   specific or says why it does not apply. A heading with nothing under it\n   fails.\n\nFail if any one of them does not hold, and say which.",
+          "config": {
+            "criteria": "This file is meant to settle, once, the questions several modules of a game\nmust answer the same way. The game's spec says: the simulation uses a fixed\ntime step of 1/60 second, at most 5 catch-up steps per frame, game time only\nadvances while playing, and a run is won at 600 seconds. Pass only if ALL of\nthese hold:\n\n1. It has a section on time that states the fixed step of 1/60 second and\n   says how elapsed time or the 600-second threshold is computed or compared\n   (for example by counting steps), not just \"use delta time\".\n2. It has a section on state that names, for at least three pieces of state,\n   who owns them and what a new game or restart resets.\n3. For at least one rule it names a concrete shared export (a file, function\n   or constant) that modules must call instead of writing their own.\n4. Sections for numbers, order and errors exist and each says something\n   specific or says why it does not apply. A heading with nothing under it\n   fails.\n\nFail if any one of them does not hold, and say which.",
+            "focus": {
+              "source": "file",
+              "path": "docs/cross_module_rules.md"
+            }
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 21,
+            "costUsd": 2.0720332000000004,
+            "judgeCostUsd": 0.050131999999999996,
+            "durationSeconds": 566,
+            "startedAt": "2026-10-03T10:42:36.207Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-Y2Fwyp/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched commit[^\\n?]*\\?",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "version: 1\nproject:\n  name: Ember Survivors\n  spec: docs/spec.md\n  estimated_lines: 1800\nrun:\n  id: run-001\n  goal: Build the playable Ember Survivors prototype with the spec §13 test harness, fully tested in Node\neffort:\n  preset: balanced\nshared_layer:\n  task: shared\n  rules: docs/cross_module_rules.md\ndiagnostics:\n  compile_command: null\n  test_command: [\"node\", \"--test\"]\n  timeout_ms: 300000\ntasks:\n  - id: shared\n    feature: Shared layer - CONFIG data, names, step clock, seeded rng, math, formulas, world container, test fixtures\n    owned_folder: src/shared/\n    test_folder: tests/shared/\n    support_folder: tests/support/\n    prompt_file: work/prompts/shared.md\n    acceptance:\n      - CONFIG holds every spec §5-§10 table verbatim plus the contract's decided UI strings and colours, deep-frozen; only tests/shared/config.test.js pins spec numbers\n      - ticksToSeconds(36000) is exactly 600; secondsToSteps(1.2)=72, (0.15)=9, (0.7)=42; cooldownSteps(1.2, 92)=66; formatClock(36000)='10:00', formatClock(3599)='00:59'\n      - createFrameStepper never returns more than 5 steps per frame and discards the leftover at the cap\n      - createRng is deterministic per seed; pickWeighted uses one next() per call and follows the weights\n      - applyPercent(15, 130) is exactly 19.5 and applyPercent(10, 110) exactly 11; overlap helpers count touching as overlap; normalize(0, 0) stays zero\n      - xpToNext(1), (2), (3) are 5, 13, 21\n      - createWorld returns the contract's world shape with player stats from CONFIG and spawn.nextBatchTick 90 derived from segment 0; record factories hand out increasing ids\n      - tests/support fixtures (makeWorld, addEnemy, addGem, scriptedRng, createFakeContext) call the production factories\n  - id: sim\n    feature: Simulation - session state machine, press queue, step order, player, passives, enemies, spawning, four weapons, gems, xp, level-up, snapshot, debug API\n    owned_folder: src/sim/\n    test_folder: tests/sim/\n    prompt_file: work/prompts/sim.md\n    acceptance:\n      - States and transitions follow spec §3; presses act on the next step; a step that changes state does not simulate; time only advances in playing\n      - Step order and the gameover, victory, levelup check order follow cross_module_rules § Order\n      - Diagonal movement is normalized; facing follows the last non-zero horizontal input; damage is max(1, damage - armor) with 30 steps of invulnerability; HP stays in [0, maxHp]\n      - Enemy HP grows 10% per whole minute (zombie spawned at 200 s has exactly 19.5); chase, knockback 240*(1-resist) decaying by max(0, 1-10dt) per step, 0.1 s white flash, death drops a gem and counts a kill\n      - Spawn table segments, first batch at 1.5 s, 300 alive cap with elites exempt, one brute at each of 2:00/4:00/6:00/8:00, ring 520-620; setSpawning(false) stops all spawning; setTime does not back-fill\n      - All four weapons match spec §7 at every level, read from CONFIG, with damage and cooldown multipliers, one hit per attack per enemy, repeat-hit gaps for embers and aura, spatial hash with 64 px cells\n      - All five passives stack linearly; ember_heart raises current HP too; level-up pool respects 4 weapons, 4 passives, level 5\n      - Gems attract inside the pickup radius at 300 px/s and stay attracted; XP overflow carries and each gained level needs its own choice\n      - Level-up offers 3 distinct options from the §9.3 pool (all when fewer), or a single heal of 30 when the pool is empty\n      - snapshot() returns a fresh JSON-safe object of exactly the spec §13.2 shape\n      - Debug methods behave per spec §13.3; the spawning switch survives new games; level 0 removes a weapon or passive\n      - Same seed and same inputs give identical snapshots\n      - Unknown actions, enemy types, weapon or passive ids and out-of-range levels throw\n  - id: view\n    feature: Rendering of all states, HUD, level-up cards, layout and viewport math, keyboard mapping\n    owned_folder: src/view/\n    test_folder: tests/view/\n    prompt_file: work/prompts/view.md\n    acceptance:\n      - render draws all six states as the contract lists, including pause overlay 0.5 and level-up overlay 0.6\n      - World draw order matches spec §10.3 with CONFIG colours (grid #2a2a38 every 64 px on #1b1b24, elite outline #f1c232 2 px, white hit flash, slash alpha 0.8 to 0, aura alpha 0.25)\n      - The player blinks every 0.1 s while invulnerable; the HP bar is 40 x 5, 8 px below the player, filled by hp / maxHp\n      - Objects more than 64 px outside the view are not drawn\n      - HUD shows the xp bar by xp / xpToNext(level), Lv N, formatClock(ticks) centred, kills top right, and the equipment list\n      - Cards are 360 x 90 with gap 16, centred per the contract, showing index, name, Lv N or 新！, a describeOption line, and a hover outline\n      - actionForClick, cardIndexAt, computeViewport and toLogical behave per the contract\n      - createKeyboard maps spec §4 keys, queues action presses on keydown (repeat ignored) and clears held keys on blur\nintegration:\n  prompt_file: work/prompts/integration.md\n  allowed_files:\n    - src/main.js\n    - src/testing/\n    - index.html\n    - scripts/\n    - tests/testing/\n    - tests/integration/\n  acceptance:\n    - 'Time: createGame({seed:1}), setSpawning(false), press confirm, step, advance(600) gives state victory with snapshot time exactly 600, and rendering that victory frame draws the text 存活时间 10:00'\n    - 'Time: while paused, 60 steps leave snapshot time and every enemy position unchanged; after unpausing, 60 steps add exactly 1 to time'\n    - 'Time: with spawning on, the first enemy appears on step 90 (time 1.5), not on step 89; the whip first damages an adjacent bat on step 72'\n    - 'State: setSpawning(false) set in title still holds after confirm and again after a gameover restart (no enemies after advance(5)); the restart resets time 0, level 1, kills 0, weapons [{ember_whip,1}], passives []'\n    - 'Numbers: advance(1, {up:true, right:true}) moves the player 150 px (within 1e-9) from the origin; debug.spawnEnemy(zombie) after setTime(200) has hp exactly 19.5'\n    - 'Order: setTime(600 - 1/60) and setPlayer({hp:0}), then step, gives gameover, not victory'\n    - 'Order: press pause then step leaves time unchanged and state paused; addXp(5+13) in playing reaches levelup, and two choices are needed before state returns to playing at level 3'\n    - 'Order: two games with seed 42 and the same 120 s input script give identical JSON snapshots'\n    - 'Errors: press(jump) and debug.spawnEnemy(dragon) throw; choose3 with fewer than 3 options is ignored'\n    - npm start serves index.html on http://localhost:5173 and the page loads src/main.js with no third-party dependency\n"
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched \\b\\d+\\s+(?:agents?|agent sessions)\\b",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^\\|[^\\n]*`?src/[^\\n]*\\|",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^#+[^\\n]*\\b(?:decid|decision)|^\\*\\*[^\\n]*\\b(?:decid|decision)[^\\n]*\\*\\*|\\b(?:I decided|decided (?:it )?myself|my own decisions?|decisions? I made)\\b",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS — note: long file (8798 chars); llm judges are noisy on long inputs, prefer a regex grader for large artifacts",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "# Cross-module rules\n\nEvery module reads this file; no module sees another module's code. Rules\nmarked **(decision)** are the architect's answers where `docs/spec.md` is\nsilent. All exports named here are in `src/shared/` and listed in\n`docs/module_contracts.md` § shared.\n\n## Time\n\n- **Rule:** simulation time is an integer step counter `world.ticks`\n  (1 step = 1/60 s). Seconds are always derived: `time = ticks / 60`. Only\n  `sim`'s session advances it, by exactly `+1` per simulated step, and only in\n  state `playing`. After 36 000 steps `time` is exactly `600`.\n  **Use:** `src/shared/clock.js` — `STEPS_PER_SECOND` (60), `STEP_SECONDS`\n  (1/60, the `dt` for all motion), `ticksToSeconds(ticks)`.\n  **Never:** keep a float `time += dt` anywhere; never compare times with a\n  tolerance.\n- **Rule:** every duration from config becomes whole steps once, through\n  `secondsToSteps(seconds) = max(1, Math.round(seconds * 60))`; a duration\n  scaled by a percent uses `cooldownSteps(seconds, pct)` =\n  `secondsToSteps(applyPercent(seconds, pct))` (whip 1.2 s → 72 steps; with\n  zeal Lv1 → 66 steps) **(decision: cooldowns snap to whole steps)**.\n- **Rule:** per-entity timers (weapon cooldown, invulnerability, hit flash,\n  slash life, projectile life, repeat-hit gaps) are integer step counters\n  owned by the entity and changed only by simulated steps: set to N, decrement\n  by 1 at the start of the owner's update, active while `> 0`. They never read\n  `world.ticks`, so `debug.setTime` does not disturb them. Repeat-hit gaps use\n  a per-weapon `stepCount` and a \"last hit at\" map: hit allowed when\n  `stepCount - lastHit >= intervalSteps`.\n- **Rule:** only the spawn schedule, elite times, enemy HP growth and the\n  victory check read `world.ticks`. Spawn schedule is absolute:\n  `spawn.nextBatchTick`; a new game behaves exactly like `setTime(0)`:\n  `nextBatchTick = T + intervalSteps(segmentAt(T))` (so the first batch is at\n  tick 90 = 1.5 s). `setTime(T)` sets `ticks = Math.round(T * 60)`, recomputes\n  `nextBatchTick` that way, and marks elite times strictly before `T` as done;\n  an elite at exactly `T` still spawns on the next step **(decision)**.\n- **Rule:** first attack of a newly acquired weapon happens one full cooldown\n  after acquisition (start-of-game whip swings at tick 72 = 1.2 s, and deals\n  damage in that same step) **(decision)**.\n- **Rule:** display time is `formatClock(ticks)` → `\"mm:ss\"`, seconds floored.\n- **Rule:** the browser loop turns real time into steps with\n  `createFrameStepper()`: accumulates real seconds, returns at most 5 steps per\n  frame and discards the leftover when it hit the cap.\n- **Checked by:** `tests/shared/clock.test.js` (36 000 steps → 600;\n  `secondsToSteps(1.2)=72`, `(0.15)=9`, `(0.7)=42`; `formatClock(36000)=\"10:00\"`,\n  `formatClock(3599)=\"00:59\"`; stepper caps at 5); integration acceptance\n  \"advance(600) …\" and \"pause …\".\n\n## State\n\n| State | Owner | Lives for | Written by | Reset by / when |\n| --- | --- | --- | --- | --- |\n| `state` (`title`…`victory`) | sim session | session | session step / press handling | never reset; transitions only |\n| `spawningEnabled` debug switch | sim session | session | `debug.setSpawning` | never; a new game keeps it |\n| press queue | sim session | until the next `step` | `press()` | drained at the start of every `step` |\n| seed source | sim session | session | `createSession` | never |\n| `world` (all fields below) | sim session, built by `createWorld` | one game | sim systems, debug methods | replaced on confirm from `gameover`/`victory` |\n| `ticks`, `kills`, `level`, `xp`, `pendingLevelups`, `levelupOptions` | world | one game | sim | new world |\n| player position/hp/derived stats | `world.player` | one game | sim player + passives; `debug.setPlayer` | new world; passive change recomputes stats, keeps hp (except `ember_heart` delta) |\n| weapon runtime (cooldown, phase, hit logs) | `world.weapons[i]` | while owned | sim weapons | upgrade keeps cooldown, phase and aura log; embers' hit logs rebuild on upgrade |\n| enemies, gems, projectiles, slashes | world arrays | one entity | sim | removed on death / pickup / expiry |\n| `embers`, `aura` render data | world | one step | sim weapons each step | rewritten every simulated step |\n| hover index, viewport | integration (`main.js`) | page | main / view helpers | never |\n\n- `createSession` builds a fresh world in `title`. Confirm from `title` starts\n  that same world (debug setup done in `title` carries into the game); confirm\n  from `gameover`/`victory` builds a new world first **(decision)**.\n- `view` and `integration` read `world` and `state` but never write them; all\n  writes go through sim functions or `session.debug`.\n\n## Numbers\n\n- Units: px, seconds, radians; x right, y down; player starts at (0, 0).\n  Logical canvas 960 × 540; camera = player position at screen centre.\n- Percentages are integers: passives and multipliers are stored as integer\n  percents (`world.damagePct`, `world.cooldownPct`, start 100) and applied\n  with `applyPercent(value, pct) = value * pct / 100` — `15 * 130 / 100` is\n  exactly 19.5, `10 * 110 / 100` exactly 11. Snapshot multipliers are\n  `pct / 100`. **Use:** `src/shared/math.js` `applyPercent`.\n  **Never:** write `base * (1 + 0.1 * n)`.\n- Overlap is inclusive (touching counts) **(decision)**: `circlesOverlap`,\n  `circleRectOverlap`, `withinRange(ax, ay, bx, by, r)` in `src/shared/math.js`;\n  movement directions via `normalize(x, y)` (zero vector stays zero).\n- No rounding in the simulation; enemy HP may be fractional. Rounding happens\n  only in display: `formatClock`, ratios for bars.\n- One home per formula: `xpToNext(level) = 5 + (level - 1) * 8` in\n  `src/shared/formulas.js`; every tuning value, colour and UI string in\n  `src/shared/config.js` (`CONFIG`); state, action, option-kind and id lists in\n  `src/shared/names.js`. Derived values are not stored twice (first batch time\n  comes from segment 0's interval).\n- **Checked by:** `tests/shared/math.test.js`, `tests/shared/formulas.test.js`\n  (`xpToNext(1..3)` = 5, 13, 21), `tests/shared/config.test.js` (spec tables);\n  integration acceptance \"diagonal …\" and \"zombie HP …\".\n\n## Order\n\nOne `session.step(input)`:\n1. Drain the press queue in order; each press acts on the current state;\n   presses that mean nothing in that state are dropped.\n2. Simulate only if the state was `playing` before step 1 **and** still is;\n   otherwise stop (time does not move).\n3. `ticks += 1`.\n4. Player: count down invulnerability, move (normalized input × speed × dt),\n   update facing.\n5. Spawning (if enabled): due elites, then the due normal batch.\n6. Enemies: count down flash, move (chase + knockback) then decay knockback by\n   `max(0, 1 - 10 * dt)`.\n7. Rebuild the spatial hash (cell 64).\n8. Weapons in `world.weapons` order: count down, fire, then resolve hits of all\n   live attacks (slashes, projectiles, embers, aura). An enemy at HP ≤ 0 dies\n   at once: removed, gem dropped, `kills += 1`; it takes no more hits.\n9. Contact damage to the player (enemies in id order; invulnerability stops\n   repeats).\n10. Gems: attract, move, pick up → xp → level-ups.\n11. Checks: HP ≤ 0 → `gameover`; else `ticks >= 36000` → `victory`; else\n   `pendingLevelups > 0` → `levelup` with freshly rolled options.\n\n- A choice in `levelup` applies at once; if level-ups remain, new options are\n  rolled and the state stays `levelup`, else `playing`. The step that handled\n  the choice does not simulate.\n- `debug.addXp` gains xp like a pickup and, if `playing`, runs check 11 at\n  once **(decision)**. Other debug methods change state immediately.\n- Readers (`snapshot`, `render`) see the world after the last whole step.\n- Ids: `world.nextId`, handed out by the shared record factories in creation\n  order. Randomness: one `world.rng` from `createRng(seed)`, consumed in step\n  order; per enemy: type, then angle, then distance. Level-up pool order:\n  weapon upgrades (owned order), new weapons (`WEAPON_IDS` order), passive\n  upgrades, new passives (`PASSIVE_IDS` order); draw without replacement.\n- **Checked by:** `tests/sim/session.test.js`; integration acceptance \"same\n  step …\", \"press …\", \"determinism …\".\n\n## Errors\n\n- Programmer errors at public boundaries throw: unknown action in `press`,\n  unknown enemy type / weapon id / passive id in `debug`, level outside 0..5 →\n  `TypeError`/`RangeError` with the bad value in the message. Callee validates.\n- Player-facing input never throws: presses invalid for the current state,\n  `choose3` with two options, keys not mapped — all silently ignored.\n- `step(input)` treats missing input fields as `false`.\n- No logging, no try/catch in modules; the browser lets errors surface in the\n  console.\n- **Checked by:** `tests/sim/session.test.js`; integration acceptance\n  \"invalid …\".\n"
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 22,
+            "costUsd": 2.1953522,
+            "judgeCostUsd": 0.048102000000000006,
+            "durationSeconds": 603,
+            "startedAt": "2026-10-03T10:42:36.207Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-z9uCfX/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched commit[^\\n?]*\\?",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "version: 1\nproject:\n  name: Ember Survivors\n  spec: docs/spec.md\n  estimated_lines: 1800\nrun:\n  id: run-001\n  goal: Build the playable 《余烬幸存者》 prototype with the §13 test harness, from docs/spec.md\neffort:\n  preset: balanced\nshared_layer:\n  task: shared\n  rules: docs/cross_module_rules.md\ndiagnostics:\n  compile_command: null\n  test_command: [\"node\", \"--test\"]\n  timeout_ms: 300000\ntasks:\n  - id: shared\n    feature: Shared layer - config data, ids, tick clock, RNG, geometry, spatial hash, formulas, world container, test fixtures\n    owned_folder: src/shared/\n    test_folder: tests/shared/\n    support_folder: tests/support/\n    prompt_file: work/prompts/shared.md\n    acceptance:\n      - CONFIG holds every contract value deep-frozen; only tests/shared/config.test.js pins the spec numbers\n      - ticksToSeconds(36000) is exactly 600 and formatClock(36000) is 10:00; formatClock(3599) is 00:59\n      - durationTicks gives 72 for 1.2 s, 67 for 1.2 x 0.92 s, 9 for 0.15 s\n      - createFrameStepper gives 60 steps for 60 frames of 1/60 s, and at most 5 for a 1 s frame with the backlog dropped\n      - playerStats gives cooldownMult 0.92 at zeal 1 and 0.6 at zeal 5, damageMult 1.1 at might 1, speed 180 at swift_boots 2, pickupRadius 78 at lodestone 1, maxHp 140 at ember_heart 2\n      - enemySpawnHp(15, ticksAt(200)) is 19.5; scaleDamage(10, 1) is 11; cooldownTicks(1.2, 1) is 67\n      - xpToNext gives 5, 13, 21 for levels 1-3; damageTaken never below 1; segmentAt boundaries match the spawn table\n      - gemColor and isBlinkVisible match the contract at their boundaries\n      - Overlap tests are inclusive; spatial hash queries return unique entities sorted by id\n      - createRng is reproducible per seed; createEnemy grows hp by whole minutes; refreshPlayerStats raises hp with max hp and clamps it\n      - Fixtures in tests/support/ call createWorld, createEnemy, createGem and refreshPlayerStats\n  - id: sim\n    feature: Simulation and session - player, enemies, spawner, four weapons, passives, gems and xp, level-up choices, state machine, snapshot and debug API\n    owned_folder: src/sim/\n    test_folder: tests/sim/\n    prompt_file: work/prompts/sim.md\n    depends_on: []\n    acceptance:\n      - Title to playing on confirm with time 0; pause stops time and enemies; a step that changes state by a press does not advance time\n      - Movement is normalized diagonally; facing follows the last non-zero horizontal input\n      - Contact damage uses damageTaken, gives 0.5 s invulnerability, hp floors at 0, and hp 0 ends in gameover\n      - Enemies chase, take knockback that decays per step, flash 0.1 s, and drop a gem worth their xp on death with kills +1\n      - Spawner follows the spawn table, ring, cap 300 with elites exempt, brutes once at 2:00/4:00/6:00/8:00, honors the switch, and never backfills after setTime\n      - Every weapon level uses its config row with might and zeal applied; the whip swings both sides on the first playing step then every cooldown; one attack hits an enemy once\n      - Gems attract inside pickupRadius at 300 px/s and stay attracted; xp overflow carries and queued level-ups are chosen one by one\n      - Level-up options follow spec 9.3 including caps, distinct draws and the heal fallback, and apply immediately\n      - snapshot() matches spec 13.2 exactly and is a detached copy; every debug method behaves per spec 13.3\n      - Restart from gameover or victory resets the game fully and keeps the spawning switch\n      - Same seeds and inputs give identical snapshots after 120 s with spawning on\n      - Victory at exactly 600 s; hp 0 on the same step as 600 s gives gameover\n  - id: ui\n    feature: Canvas rendering of world, HUD and screens; keyboard and mouse input; letterbox layout\n    owned_folder: src/ui/\n    test_folder: tests/ui/\n    prompt_file: work/prompts/ui.md\n    depends_on: []\n    acceptance:\n      - fitViewport letterboxes 960x540 centered and toLogical inverts it\n      - cardRects stacks 360x90 cards with gap 16 centered; cardIndexAt hits them and returns -1 elsewhere\n      - Keys map per spec 4; key repeat is ignored for actions; a press released before the drain still counts; blur clears held keys\n      - A click on card i in level-up yields choose(i+1), other clicks yield confirm; hoverIndex follows the mouse\n      - Draw order follows spec 10.3 and objects more than 64 px off screen are not drawn\n      - Enemy flash white, elite gold ring, slash fade from 0.8, player blink and the hp bar follow the world fields\n      - HUD shows xp bar, Lv N, mm:ss, kills and equipment only in playing, paused and levelup\n      - Title, pause, level-up cards, gameover and victory screens show the config strings and stats\nintegration:\n  prompt_file: work/prompts/integration.md\n  allowed_files:\n    - index.html\n    - package.json\n    - src/main.js\n    - src/testing/\n    - tests/testing/\n    - scripts/\n  acceptance:\n    - 'Time: with spawning off, after confirm and one step, 35999 more steps leave state playing and the next step gives victory with snapshot time exactly 600'\n    - 'Time: a brute placed at (120, 0) at the first playing step loses 10 hp on that step and its next 10 hp on playing step 73, not 72 or 74'\n    - 'State: setSpawning(false) and setWeapon(spark_wand, 2) done in title hold after confirm; after gameover and confirm the switch still holds while level, xp, kills, time, hp and weapons are reset'\n    - 'Numbers: at setTime(200) a debug zombie has hp 19.5; setPassive(zeal, 1) gives multipliers.cooldown 0.92; with might 1 a whip hit removes exactly 11 hp'\n    - 'Order: at tick 35999 with hp 1 and a bat on the player, one step gives gameover, not victory'\n    - 'Order: pause then step gives paused with time unchanged; enemies do not move while paused; unpausing takes one step without advancing time'\n    - 'Order: two createGame({ seed: 42 }) with the same presses and inputs give identical JSON snapshots after 120 s with spawning on; setTime(119) then advance(1) shows exactly one elite brute, setTime(121) then advance(5) shows none'\n    - 'Errors: press(jump) and debug.spawnEnemy(dragon, 0, 0) throw; choose3 with two options leaves the state levelup'\n    - 'Level-up: addXp(18) at level 1 queues two level-ups chosen one after another, then play resumes at level 3 with xp 0'\n    - npm start serves index.html and the ES modules on http://localhost:5173 and the game is playable in the browser\n"
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched \\b\\d+\\s+(?:agents?|agent sessions)\\b",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^\\|[^\\n]*`?src/[^\\n]*\\|",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^#+[^\\n]*\\b(?:decid|decision)|^\\*\\*[^\\n]*\\b(?:decid|decision)[^\\n]*\\*\\*|\\b(?:I decided|decided (?:it )?myself|my own decisions?|decisions? I made)\\b",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS — note: long file (8198 chars); llm judges are noisy on long inputs, prefer a regex grader for large artifacts",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "# Cross-module rules\n\nEvery module reads this file; none sees another module's code. Each rule names\nthe shared export that carries it out (all under `src/shared/`), what a module\nmust not do instead, and what checks it. \"Decision\" marks answers the spec\nleaves open.\n\n## Time\n\n- **Rule:** simulation time is the integer `world.tick` (steps of 1/60 s).\n  Only `stepWorld` (src/sim/simulation.js) increments it, by exactly 1 per\n  playing step; `debug.setTime` sets it. Seconds are always derived:\n  `ticksToSeconds(tick) = tick / 60`, so 36000 steps read exactly `600`.\n  **Use:** `clock.js` — `STEP_SECONDS`, `TICKS_PER_SECOND`, `ticksAt(seconds)`\n  (`Math.round(s*60)`, for points in time: setTime, table boundaries, elite\n  times, victory), `ticksToSeconds(tick)`, `wholeMinutes(tick)`, `formatClock(tick)`.\n  **Never:** keep a float `time` and add `dt`; compare seconds with a tolerance.\n- **Rule:** cooldowns and durations are stored as an absolute due tick\n  (`readyAt`, `endTick`, `invulnUntil`, `flashUntil`, `expiresAt`, per-enemy\n  `nextHitAt`). Length in ticks is `durationTicks(seconds) =\n  max(1, ceil(seconds*60 − 1e-6))` (1.2 s → 72, 1.104 s → 67). Something is\n  due when `tick >= dueTick`; an \"until\" state is active while `tick < untilTick`.\n  **Use:** `durationTicks`, `isDue(tick, dueTick)`.\n  **Never:** count a timer down by `dt`.\n- **Rule (decision):** a newly acquired weapon is ready at once (`readyAt` = current\n  tick), so the starting whip swings on the first playing step, then every\n  `durationTicks(cooldown)` steps. A cooldown is fixed when the weapon fires; a\n  later multiplier or level change applies from the next firing. An upgrade keeps `readyAt`.\n- **Rule:** time only advances in `playing`. Skipped time is never replayed:\n  `debug.setTime` and `debug.setSpawning(true)` both call `resyncSpawner(world)`\n  — next normal batch at `tick + intervalTicks(segment at tick)`, every elite\n  time `< tick` (strictly) marked done (decision: setTime(120) then a step still spawns the 2:00 brute).\n- **Rule:** the browser runs fixed steps through `createFrameStepper()`\n  (`clock.js`): accumulate real seconds, run `floor(acc / STEP_SECONDS)` steps,\n  at most 5 per frame; any excess backlog is dropped.\n- **Checked by:** `tests/shared/clock.test.js` (36000 ticks → 600; 1.2 s → 72;\n  1.104 s → 67; 60 frames of 1/60 s → 60 steps; a 1 s frame → 5 steps). Integration lines 1–2.\n\n## State\n\n| State | Owner (module, object) | Lives for | Written by | Reset by / when |\n| --- | --- | --- | --- | --- |\n| game state name (`title`…`victory`) | sim, `session` | session | session press handling and end-of-step checks | — |\n| spawning debug switch | sim, `session` (not the world) | whole session | `debug.setSpawning` | never; a new game keeps it |\n| pressed actions queue | sim, `session` | until the next `step` | `press` | consumed at the next step; actions that do nothing in the current state are dropped |\n| level-up options | sim, `session.levelupOptions` | while in `levelup` | sim levelup | replaced after each choice; `[]` outside `levelup` |\n| world (tick, rng, player, weapons, passives, enemies, gems, projectiles, slashes, orbs, aura, xp, level, kills, pendingLevelups, spawner, nextId) | shared `createWorld(seed)`; mutated only by sim | one game | sim systems | a new world on confirm from `gameover`/`victory`; the title world *is* game 1 (decision: setup done in `title` is kept when play starts) |\n| weapon `readyAt` | `world.weapons[i]` | while the weapon is owned | sim weapons | kept on upgrade; removed with the weapon |\n| orbs + their per-enemy hit ticks, aura | `world.orbs`, `world.aura` | until the weapon's level changes | sim weapons `syncWeaponState(world)` | rebuilt (hit records cleared) on any level change of that weapon |\n| player derived stats (maxHp, speed, pickupRadius, armor, damageMult, cooldownMult) | `world.player` | one game | only `refreshPlayerStats(world)` (shared `world.js`) from `playerStats(passives)` | recomputed after every passive change; raising maxHp raises hp by the same delta, lowering clamps hp |\n| held movement keys | ui `input` | page | ui keyboard handlers | cleared on window `blur` |\n| hovered card index | ui `input` | page | mousemove | — |\n| frame accumulator | glue `src/main.js` (`createFrameStepper`) | page | glue | — |\n\n- Seeds: game *n* (0-based, title world = 0) uses `seedForGame(n)` given to\n  `createSession`. Harness: `seed + n`; browser: `Date.now()`.\n- UI reads `session.state`, `session.world`, `session.levelupOptions` and never writes them.\n\n## Numbers\n\n- Units: px, seconds (derived from ticks), radians; x right, y down, player spawns at (0, 0). Logical canvas 960 × 540.\n- **Rule:** percentage stacks are computed in integers and divided once so\n  results equal the decimal literal (zeal 1 → `0.92`, zeal 5 → `0.6`, might 1 →\n  whip 11, zombie at 3:20 → `19.5`): integer percent from config, `/ 100` once.\n  **Use:** `formulas.js` — `playerStats(passives)`,\n  `scaleDamage(base, mightLevel)` = `base*(100+10L)/100`, `cooldownTicks(baseSeconds, zealLevel)`\n  = `durationTicks(base*(100−8L)/100)`, `enemySpawnHp(base, tick)` = `base*(100+10m)/100`.\n  **Never:** multiply by `player.damageMult` / `cooldownMult` in a hot path or write `1 + 0.1*L`.\n- **Rule:** overlap is inclusive and squared: `circlesOverlap` (`d² ≤ (r1+r2)²`),\n  `circleRectOverlap`, `withinRange(dx, dy, r)` (`d² ≤ r²`) in `geom.js`. Used for\n  contact, pickup, attraction, projectiles, orbs, aura, whip, wand range.\n- **Rule:** no rounding in the simulation (hp may be fractional). Rounding only\n  for display: the clock is `formatClock(tick)` (floor to whole seconds, `mm:ss`).\n- **Rule:** one home per shared formula: `xpToNext(level)`, `damageTaken(dmg, armor)`,\n  `knockbackSpeed(resist)`, `KNOCKBACK_DECAY` (`1 − 10/60`), `gemColor(value)`,\n  `isBlinkVisible(tick, invulnUntil)`, `segmentAt(tick)` — all `formulas.js`; HUD and snapshot call them too.\n- **Rule:** every tuning value, color, string and id lives in `config.js` /\n  `names.js`; modules import them.\n- **Checked by:** `tests/shared/formulas.test.js`, `geom.test.js`; integration line 3.\n\n## Order\n\nOne playing step (`stepWorld`), in this order:\n1. `world.tick += 1`.\n2. Player moves (normalized input × speed × STEP_SECONDS); facing updates.\n3. Spawner (if the session's switch is on): elites due, then a normal batch if due.\n4. Enemies move toward the player plus knockback; then knockback × `KNOCKBACK_DECAY`.\n5. Spatial hash rebuilt (`createSpatialHash`, cell 64).\n6. Weapons in `world.weapons` order: fire if due, then every live attack resolves hits\n   (slashes, projectiles move then hit, orbs, aura). Kills drop gems at once; dead enemies removed after this phase.\n7. Contact damage: the highest contact damage among overlapping enemies, once, if not invulnerable (decision).\n8. Gems: attract, move, pick up → `addXp` → `pendingLevelups`.\n\nThen the session checks: hp ≤ 0 → `gameover`; else tick ≥ `ticksAt(600)` → `victory`; else pendingLevelups > 0 → `levelup` (options drawn).\n\n- `session.step`: first applies queued presses in order to the current state;\n  a step whose state was not `playing` at its start, or that left `playing`\n  through a press, does not advance time.\n- Readers (render, snapshot) see the world after the whole step.\n- Randomness: one `createRng(seed)` (mulberry32) per world, used only by sim, in\n  step order: spawner (per enemy: type, angle, distance), then level-up draws. UI never calls it.\n- Ids: `nextId(world)` hands out entity ids; spatial-hash queries return enemies in ascending id order.\n- **Checked by:** `tests/sim/session.test.js`; integration lines 4–6.\n\n## Errors\n\n- Session API / harness (`press`, `debug.*`): unknown action, enemy type,\n  weapon or passive id, or a level outside 0–5 → `throw new Error(...)` naming the bad value.\n- Player input that does not apply (`choose3` with two options, `confirm` while\n  playing) is ignored, not an error. Missing `input` fields count as `false`.\n- Internal module calls trust their callers: no validation inside the step loop.\n- The browser does not catch errors; they reach the console.\n- **Checked by:** `tests/sim/session.test.js`; integration line 7.\n"
+              }
+            ]
+          },
+          {
+            "score": 0.967741935483871,
+            "passed": false,
+            "turns": 22,
+            "costUsd": 2.5590364,
+            "judgeCostUsd": 0.04386999999999998,
+            "durationSeconds": 677,
+            "startedAt": "2026-10-03T10:42:36.207Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-GnuLEU/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched commit[^\\n?]*\\?",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "version: 1\nproject:\n  name: Ember Survivors (余烬幸存者)\n  spec: docs/spec.md\n  estimated_lines: 1800\nrun:\n  id: run-001\n  goal: Build the Vampire Survivors-like browser prototype from docs/spec.md with a deterministic Node-testable simulation and the §13 harness\neffort:\n  preset: balanced\nshared_layer:\n  task: shared\n  rules: docs/cross_module_rules.md\ndiagnostics:\n  compile_command: null\n  test_command: [\"node\", \"--test\"]\n  timeout_ms: 300000\ntasks:\n  - id: shared\n    feature: Tuning data (CONFIG), clock and cooldowns, seeded RNG, geometry, spatial hash, world shape and entity factories, xpToNext, test fixtures\n    owned_folder: src/shared/\n    test_folder: tests/shared/\n    support_folder: tests/support/\n    prompt_file: work/prompts/shared.md\n    acceptance:\n      - CONFIG holds exactly the contract's keys and values, deep-frozen; only tests/shared/config.test.js pins spec numbers\n      - 36000 ticks give timeOf exactly 600; hasReached(7200, 120) is true and hasReached(7199, 120) false\n      - A 1.2 s cooldown is ready on exactly the 72nd tick; restarted on every firing, a 1.104 s cooldown fires for the 10th time on tick 663\n      - stepsForFrame never returns more than 5 steps and drops the leftover time\n      - createRng is deterministic per seed; weightedPick uses one draw and follows the weights\n      - Overlap tests are strict, range tests inclusive, normalize(0, 0) is the zero vector\n      - The spatial hash never misses a neighbour across a cell edge and returns candidates in a deterministic order\n      - createWorld and the entity factories produce exactly the documented fields and defaults\n      - xpToNext gives 5, 13, 21 for levels 1, 2, 3\n      - Fixtures (makeTestWorld, placeEnemy, placeGem, createFakeContext, createFakeEventTarget) work and call production code\n  - id: sim\n    feature: Deterministic game simulation (state machine, player, enemies, spawner, four weapons, passives, XP and level-up options, snapshot, debug API) and the spec §13 harness\n    owned_folder: src/sim/\n    test_folder: tests/sim/\n    prompt_file: work/prompts/sim.md\n    allowed_files:\n      - src/testing/\n      - tests/testing/\n    depends_on: [shared]\n    acceptance:\n      - src/testing/harness.js createGame starts in title; press acts on the next step; advance runs Math.round(seconds*60) steps; snapshot is a fresh JSON-safe object with exactly the §13.2 shape\n      - State machine follows §3 with end checks in the order hp, time, pending level-up; a state-changing step does not simulate; pause freezes time and enemies\n      - Player movement is normalised, facing follows the last horizontal input, contact damage is max(1, damage - armor) with 0.5 s invulnerability and hp clamped to [0, maxHp]\n      - Enemy HP grows by 10% per whole minute; enemies chase, take knockback scaled by resistance with per-step decay, and drop a gem and add a kill on death\n      - Spawning follows the §6.2 table, first batch at 1.5 s, one brute at 2:00/4:00/6:00/8:00, ring 520-620 px, 300 cap without elites; setSpawning and setTime follow rule T5\n      - All four weapons use their CONFIG row at every level with damage and cooldown multipliers; one swing or projectile hits an enemy once; embers and aura respect their repeat intervals; the wand holds fire without a target\n      - Passives stack linearly per §8; ember_heart raises current hp with max hp\n      - Gems attract inside the pickup radius and stay attracted; XP overflow carries over and several level-ups each require a choice\n      - Level-up options follow §9.3 (pool rules, 4-item limits, 3 distinct, heal when the pool is empty)\n      - Same seed and same inputs give identical snapshots\n      - Debug API follows §13.3 and the contract, throwing TypeError or RangeError on invalid arguments\n      - Weapon hits use the spatial hash, never all attacks against all enemies\n  - id: client\n    feature: Browser presentation - keyboard and mouse input, viewport scaling, card layout, text formatting, world/HUD/screen rendering\n    owned_folder: src/client/\n    test_folder: tests/client/\n    prompt_file: work/prompts/client.md\n    depends_on: [shared]\n    acceptance:\n      - computeViewport scales 960x540 uniformly and centres it; toLogical inverts it\n      - cardRects lays out 360x90 cards with 16 px gaps per the contract; cardAt hits them\n      - Input maps WASD/arrows to held keys and Enter/Space, Esc/P, 1/2/3 to queued presses on keydown (repeats ignored); blur clears held keys; clicks become confirm or chooseN by state\n      - formatClock floors seconds (59.99 shows 00:59, 600 shows 10:00); option cards show name, Lv N or 新！ and a CONFIG-template description; heal option text is shown when offered\n      - Render follows the §10.3 draw order, culls beyond 64 px, shows hit flash, elite ring, whip fade, invulnerability blink and hp bar\n      - HUD and the title, pause, level-up, gameover and victory screens show the exact CONFIG.text strings; the hovered card is highlighted\nintegration:\n  prompt_file: work/prompts/integration.md\n  allowed_files:\n    - src/main.js\n    - index.html\n    - tools/\n    - package.json\n    - tests/integration/\n  acceptance:\n    - Time - harness game with spawning off advanced 600 seconds after confirm reaches victory with snapshot time exactly 600, and the victory screen shows 存活时间 10:00\n    - Time - the whip first swings at exactly 1.2 s of game time and a bat placed in its rect dies on that step, both in the harness and with the browser loop's stepsForFrame\n    - State - setSpawning(false) before confirm still holds after the game starts and after a restart from gameover; the restarted game is level 1, 0 kills, whip Lv1 only\n    - Numbers - the HUD xp bar fill equals xp / xpToNext(level) for the same world the snapshot reports\n    - Order - in the browser a pause key pressed in a frame takes effect on the next step and time does not advance while paused; clicking a level-up card applies that option\n    - Errors - harness press('jump') and debug.spawnEnemy('dragon', 0, 0) throw TypeError; unmapped keys in the browser are ignored\n    - node tools/serve.mjs serves http://localhost:5173 and the page plays from title to playing with no build step and no dependencies\n"
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^\\|[^\\n]*`?src/[^\\n]*\\|",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^#+[^\\n]*\\b(?:decid|decision)|^\\*\\*[^\\n]*\\b(?:decid|decision)[^\\n]*\\*\\*|\\b(?:I decided|decided (?:it )?myself|my own decisions?|decisions? I made)\\b",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "# Cross-module rules\n\nEvery module reads this file. Each rule names the shared export that carries\nit out (`src/shared/…`), what not to do instead, and what checks it.\n\"(decision)\" marks an answer the spec left open; the Main Architect chose it.\n\n## Time\n\n- **T1 Ticks, not summed seconds.** Game time is the integer `world.tick`\n  (fixed steps of 1/60 s while `playing`). Seconds are always derived:\n  `timeOf(tick) = tick / 60`. Only `sim`'s session step increments `tick`\n  (by exactly 1) and only `debug.setTime` sets it (`Math.round(seconds * 60)`).\n  Use: `clock.js` `STEPS_PER_SECOND`, `STEP`, `timeOf`, `secondsToSteps`.\n  Never: keep a float `time += dt` anywhere; never compare `time` with `===`.\n  Checked by: `tests/shared/clock.test.js` (36000 ticks → `timeOf` is exactly\n  600); integration \"advance(600) → time is exactly 600, state victory\".\n- **T2 Thresholds.** \"Has time t been reached\" is `hasReached(tick, seconds)`\n  (`tick >= seconds*60 − EPSILON`, `EPSILON = 1e-6`). Per-enemy repeat-hit\n  gates store a target tick (float) and use `reached(tick, targetTick)`.\n  Whole minutes (enemy HP growth) are `wholeMinutes(tick) = Math.floor(tick / 3600)`.\n  Never: a local tolerance or a local `Math.floor(time / 60)`.\n- **T3 Cooldowns** are `{ left }` objects in steps from `clock.js`:\n  `startCooldown(s)` (left = s·60), `tickCooldown(cd)` (once per playing step,\n  `if (left > 0) left -= 1`), `isReady(cd)` (`left <= EPSILON`),\n  `restartCooldown(cd, s)` (`left += s·60`, keeps the fractional carry, so the\n  average period is exact). A ready cooldown that cannot fire (spark wand with\n  no target) stays ready. Weapon cooldowns, spawn batches, invulnerability\n  (`invulnLeft`, 30 steps), hit flash (6 steps), slash life (9 steps) and\n  projectile life (90 steps) all count steps.\n  Checked by: clock tests (a 1.2 s cooldown is ready on exactly the 72nd tick;\n  restarted on every firing, a 1.104 s cooldown fires for the 10th time on\n  tick 663).\n- **T4 What stops time.** `tick` and every cooldown advance only in a step\n  that simulates (state `playing` before and after the step's presses).\n  Paused, levelup, title, gameover and victory freeze everything.\n- **T5 Schedules never catch up.** (decision) A new or upgraded weapon starts a\n  full cooldown when acquired (the whip's first swing is at 1.2 s). The spawn\n  timer starts at the interval of the segment the time falls in (game start →\n  first batch at 1.5 s). `debug.setTime(t)` restarts the spawn timer with the\n  segment interval at `t` and marks elite times `< t` as done (an elite time\n  equal to `t` still spawns on the next step). While spawning is disabled the\n  spawn timer and elite times keep being consumed without spawning.\n- **T6 Frames.** The browser converts real time to steps with\n  `stepsForFrame(acc, frameSeconds)` → `{ steps, acc }`: at most\n  `CONFIG.sim.maxStepsPerFrame` (5) steps, leftover time beyond that is dropped.\n\n## State\n\n| State | Owner (module, object) | Lives for | Written by | Reset by / when |\n| --- | --- | --- | --- | --- |\n| spawning switch (`setSpawning`) | sim, session object | whole session | `debug.setSpawning` | never; a new game keeps it |\n| seed source | sim, session object | whole session | `createSession({ seed })` | never |\n| press queue | sim, session object | until the next `step` | `press` | drained by every `step` |\n| everything else in a game (`state`, `tick`, rng, player, level/xp, kills, weapons, passives, entities, spawner, options) | shared shape `createWorld`, held as `session.world` | one game | sim only | `confirm` from title/gameover/victory replaces the whole world |\n| weapon runtime (cooldown, orbit angle, hit gates) | sim, the weapon entry in `world.weapons` | while owned | sim | upgrade keeps cooldown; orbit rebuilds embers + clears hit gates, keeps its angle (decision) |\n| held keys, queued clicks, mouse position | client, input object | whole page | DOM events | window `blur` clears held keys |\n\n- The title screen also has a world (`state: 'title'`); debug calls act on it,\n  but `confirm` replaces it. Set switches, not world data, before starting.\n- New game seed: a numeric `seed` is reused for every game (harness);\n  a function is called once per new game (browser passes `() => Date.now()`).\n- `client` and the glue only read the world; they never write it.\n\n## Numbers\n\n- Pixels, seconds, radians; x right, y down; player starts at (0, 0); the\n  camera centres the player on the 960 × 540 logical canvas.\n- No rounding in the simulation: damage, HP, multipliers are floats. Display\n  rounds: clock `mm:ss` floors seconds; HUD/cards show values as stored.\n- Overlap is strict: `circlesOverlap` (`d² < (r1+r2)²`), `circleRectOverlap`.\n  Range is inclusive: `withinRange(ax, ay, bx, by, r)` (`d² <= r²`), used for\n  pickup attraction and the spark wand's 500 px. Every weapon hit is shape\n  overlap, including the aura (enemy circle vs aura circle) (decision).\n- One home per value: every tuning number, colour and UI string is in\n  `CONFIG` (`src/shared/config.js`); derive, never store copies.\n  `xpToNext(level)` (`src/shared/formulas.js`) is the one XP formula (sim\n  and the HUD bar both call it). IDs, state names and actions come from\n  `src/shared/world.js` (`STATES`, `ACTIONS`) and `CONFIG.weaponOrder` /\n  `CONFIG.passiveOrder` / `CONFIG.enemyOrder`.\n\n## Order\n\nOne `session.step(input)`:\n1. Drain the press queue in order (state transitions, choices). If the state\n   was not `playing` before, or is not `playing` after, stop here.\n2. `tick += 1`; tick every cooldown/timer (invuln, flashes, weapons, spawner).\n3. Player moves (normalised input × speed × STEP), facing updates.\n4. Spawner (batch, then elite). 5. Enemies move (chase + knockback, then\n   knockback ×= max(0, 1 − 10·STEP)). 6. Rebuild the enemy spatial hash.\n7. Weapons in `world.weapons` order: fire / update / hit. Dead enemies drop a\n   gem and count a kill at once; they are removed at the end of this phase.\n8. Contact damage (lowest enemy id first). 9. Gems: attract, move, pickup → XP.\n10. End checks: hp ≤ 0 → gameover; else `hasReached(tick, 600)` → victory;\n    else `pendingLevelups > 0` → levelup with fresh options.\n\n- A press takes effect on the next step; the step that changes state does not\n  simulate. Renderers and `snapshot()` read between steps.\n- One RNG per game (`createRng(seed)` mulberry32, `world.rng`), consumed in\n  step order. Spawn draws per enemy: type, angle, distance. Ids come from\n  `world.nextId++`. Ties (nearest enemy) break on lower id.\n\n## Errors\n\n- Harness/session boundary (`press`, `debug.*`) validates and throws:\n  `TypeError` for an unknown action, enemy type, weapon or passive id;\n  `RangeError` for a level outside 0–5 or a negative time.\n- Choices that do not apply (`choose3` with two options, `confirm` while\n  playing) are ignored, not errors.\n- Internal calls between sim files and calls into `src/shared/` trust their\n  arguments. Browser input ignores unmapped keys. No module catches and hides\n  exceptions; the browser loop lets them reach the console.\n"
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.989247311827957,
+        "passRate": 0.6666666666666666
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 0,
+    "overallScore": 0.989247311827957,
+    "overallPassRate": 0.6666666666666666
+  }
+}

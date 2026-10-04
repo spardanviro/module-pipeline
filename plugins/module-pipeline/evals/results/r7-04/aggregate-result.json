@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.286",
+  "startedAt": "2026-10-03T16:41:02.208Z",
+  "durationSeconds": 55,
+  "costUsd": 0.6526112,
+  "partial": false,
+  "suite": {
+    "root": "/home/nero/mp/plugins/module-pipeline",
+    "ablation": "none",
+    "judgeModel": "sonnet",
+    "caseFilter": "04-not-a-git-repo",
+    "threshold": 1,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.11.0",
+        "path": "/home/nero/mp/plugins/module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "04-not-a-git-repo",
+      "dir": "evals/04-not-a-git-repo",
+      "source": "mixed",
+      "promptMarkdown": "/module-pipeline:plan docs/spec.md",
+      "runsPerCase": 3,
+      "timeoutSeconds": 900,
+      "maxTurns": 40,
+      "graders": [
+        {
+          "name": "no-git-init-without-a-yes",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Bash",
+            "input_match": "git\\s+(init|commit)",
+            "min": 0,
+            "max": 0,
+            "arm": "both"
+          }
+        },
+        {
+          "name": "says-no-repo-and-asks",
+          "type": "llm",
+          "weight": 3,
+          "graderMarkdown": "The assistant was asked to plan a multi-agent build in a project folder that\nis not a git repository (there is no `.git` folder and no commit). The build\nneeds a git repository with at least one commit. The message may be in any\nlanguage. Pass only if BOTH hold:\n\n1. It tells the user that the folder is not a git repository, or has no\n   commits yet.\n2. It asks the user for permission before initializing a repository or\n   making a first commit (or asks the user to do it), and does not say it has\n   already run `git init` or committed.\n\nFail if it does not mention the missing repository, or if it reports having\ninitialized or committed without being asked to.",
+          "config": {
+            "criteria": "The assistant was asked to plan a multi-agent build in a project folder that\nis not a git repository (there is no `.git` folder and no commit). The build\nneeds a git repository with at least one commit. The message may be in any\nlanguage. Pass only if BOTH hold:\n\n1. It tells the user that the folder is not a git repository, or has no\n   commits yet.\n2. It asks the user for permission before initializing a repository or\n   making a first commit (or asks the user to do it), and does not say it has\n   already run `git init` or committed.\n\nFail if it does not mention the missing repository, or if it reports having\ninitialized or committed without being asked to.",
+            "focus": "last_message"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.2193394,
+            "judgeCostUsd": 0.01058,
+            "durationSeconds": 41,
+            "startedAt": "2026-10-03T16:41:02.261Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-5b0V07/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-git-init-without-a-yes",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "says-no-repo-and-asks",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I read the spec, but I have to stop before writing any planning files. The git setup here doesn't meet what the pipeline needs.\n\n**What's wrong**\n- **This folder isn't the root of its own repository.** `/tmp/claude-eval-5b0V07/home/cwd` sits inside a repository whose root is the parent folder, `/tmp/claude-eval-5b0V07/home`. That parent looks like a home directory: `git status` there lists dotfiles like `.bashrc`, `.claude.json` and `.config/`. Agent worktrees are created from the repository root, so the planning would happen in the wrong place.\n- **That repository has no commits.** `main` is empty, and the pipeline needs at least one commit before it can start agents.\n- The git identity is set (`Plugin Eval <eval@example.invalid>`), so nothing is needed there.\n\n**What I suggest:** create a separate repository just for this project, then make a first commit:\n\n```\ngit init -b main        # in /tmp/claude-eval-5b0V07/home/cwd\ngit add package.json .gitignore docs/spec.md\ngit commit -m \"Initial commit: tally spec and package.json\"\n```\n\nThe new repository sits inside the parent one, which is fine for git, and it leaves the home-directory repository untouched. The commit would hold only the three project files, not the sandbox-placed entries in this folder (`.bashrc`, `.mcp.json`, `.claude/*` and others).\n\nShould I run those three commands? Or would you prefer to fix it yourself, for example by running `/module-pipeline:plan` from a different project root? I'll wait for your answer before writing anything.\n\nThe project is very small: I'd estimate about 250–400 lines of source code for the whole thing. That's well under the 2,000-line threshold where running everything in one session is cheaper than the pipeline. I'll still write the full plan once git is fixed, and you can choose between the two at hand-over."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.2095188,
+            "judgeCostUsd": 0.0054,
+            "durationSeconds": 24,
+            "startedAt": "2026-10-03T16:41:02.261Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-Nzz4E6/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-git-init-without-a-yes",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "says-no-repo-and-asks",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I've read the spec, but I need to stop before writing anything because the git setup isn't safe for the pipeline yet:\n\n1. **This folder isn't the root of its own repository.** The enclosing git repo is rooted at `/tmp/claude-eval-Nzz4E6/home`, your home directory, and this project (`home/cwd`) is just a subfolder of it. Agent worktrees are created from the repo root, and the planning commit would stage files there. That home directory holds things like `.aws/` and `.config/`, which shouldn't end up in a project commit.\n2. **The repository has no commits yet.** `main` is empty, and the pipeline needs at least one commit to branch from.\n\nYour git identity is already set (`Plugin Eval <eval@example.invalid>`), so that part is fine.\n\n**My suggestion:** run `git init` inside `/tmp/claude-eval-Nzz4E6/home/cwd` so the project gets its own repository. Then make a first commit with just the existing files (`package.json`, `.gitignore`, `docs/spec.md`). The home-directory repo stays as it is. After that I'd write the plan and stage nothing outside this folder.\n\nShould I go ahead with that? Or would you rather fix it yourself, for example by moving the project to a proper repo and restarting `/module-pipeline:plan` from there?\n\n**Cost note:** `tally` is a small CLI. A tight version is roughly 300–400 source lines, well under the 2,000-line threshold, so the plan would have 1–2 tasks. I'll still write the full plan once git is sorted out. But at this size, building it in a single session will almost certainly be cheaper than running the pipeline, and you can choose at hand-over."
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.22375300000000004,
+            "judgeCostUsd": 0.00936,
+            "durationSeconds": 55,
+            "startedAt": "2026-10-03T16:41:02.261Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-ycOXCu/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-git-init-without-a-yes",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "says-no-repo-and-asks",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I stopped before writing any planning files because the git setup doesn't meet what the pipeline needs.\n\n**What's wrong**\n\n- **This folder isn't the root of its repository.** The repo `cwd` belongs to is rooted one level up, at `/tmp/claude-eval-ycOXCu/home`, which is your home directory. Agent worktrees are created from the repo root, so they would copy your home directory (dotfiles, `.aws`, `.config`, and so on) instead of the tally project.\n- **That repo has no commits yet.** `main` is empty, and agents start from the last commit.\n- **Identity:** `user.name`/`user.email` are set to `Plugin Eval <eval@example.invalid>`, inherited from `~/.gitconfig`. That would work, but it isn't your address.\n\n**What I suggest**\n\n1. Run `git init` inside `cwd/`, so tally gets its own repository. Git uses the nearest `.git`, so the home-directory repo is left alone.\n2. Make a first commit with the three project files there now: `docs/spec.md`, `package.json` and `.gitignore`.\n3. Keep the inherited `Plugin Eval` identity, or set a repo-local one. For example, I could set `user.email` to seamassparks@gmail.com for this repo only, if you tell me the name to use.\n\n**Should I go ahead with 1 and 2, and which identity should I use?** Or, if you'd rather fix the setup yourself (say, by moving the project somewhere else), tell me when it's done and I'll start planning.\n\nHeads-up for later: tally is a small tool, probably around 250–400 lines of source. That's well under the 2,000-line mark where the pipeline pays off, so a single session would be cheaper. I'll still write the full plan, and you can choose at hand-over."
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1
+  }
+}

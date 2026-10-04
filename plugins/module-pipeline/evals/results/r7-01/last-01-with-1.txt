@@ -1,0 +1,44 @@
+I've written the full plan for `tally` and it passes validation. Nothing is committed yet. The only warning is about size: at about 360 lines, building this in one session would be cheaper than running the pipeline (it cost about twice as much on a 1,700-line benchmark). You can choose either way.
+
+## Tasks
+
+| id | Owned folder | Systems / glue modules | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `tally` | `src/tally/` (+ `tests/tally/`) | data, common, args, words, stopwords, counter, ranking, reader, output, error-text | (none) | 16 |
+| integration | `bin/`, `src/app/`, `tests/app/` | `run.js`, `report.js`, `node_io.js`, `bin/tally.js` | `tally` | 13 (one end-to-end check per rule included) |
+
+- **Waves:** `tally` runs first, then integration.
+- **Sizing:** about 360 estimated lines, 1 task, inside the recommended range of 1–2.
+- **Architecture:** 10 systems and 1 glue layer (4 glue files, written by the integration agent). Glue is 22% of the estimate.
+- **Shape:** the work splits into logic (`core/`) and input/output (`io/`). The fixed data is split into logic data (`options.js`, `errors.js`) and presentation data (`text.js`). No system imports another.
+
+## Decisions I made where the spec is silent
+
+Most visible first:
+1. **Usage text** (`-h`): `Usage: tally [options] [file...]`, a one-line summary, then one line per option with its range and default. The exact text is in `docs/module_contracts.md`.
+2. **Trailing newlines:** every output line ends with `\n`, including the JSON line. An empty result prints nothing in tab-separated mode and `[]` in JSON mode.
+3. **Failed stdin read:** the message is `tally: cannot read standard input`.
+4. **Option names in errors:** the option is shown as typed (`-n` or `--top`).
+5. **Values:** an option's value is always the next argument, even if it starts with `-`. A missing value counts as an invalid value.
+6. **Unknown options:** any argument starting with `-` is an option, including `-` and `--`. So `--top=5`, `-hn` and a bare `-` are unknown options. There is no `--opt=value` form and no `-` for stdin.
+7. **Whole numbers:** only digits are accepted, leading zeros allowed. `+5`, `5.0`, `1e3` and an empty value are invalid.
+8. **First problem wins:** arguments are read left to right and the first error or `-h` stops. `-h --bogus` prints help; `--bogus -h` is an error. `--top 0 --top 5` is an error, because each value is checked when it is read.
+9. **Read order:** the stopwords file is read before the inputs. Inputs are read in command-line order, and a file named twice is counted twice.
+10. **Word characters:** a word is letters (`\p{L}`) and decimal digits (`\p{Nd}`). Only the ASCII `'` and `-` are kept between letters; curly apostrophes and other dashes split words. There is no Unicode normalization.
+11. **Stopwords file:** each line is trimmed, a `#` line is checked after trimming, and each word is lowercased the same way as the input.
+12. **`--min-length`:** it counts code points (characters), measured on the lowercased word.
+13. **Sorting by word:** words are compared by code point. Plain JavaScript string comparison orders some characters differently, so this goes through one shared function.
+14. **Rules that don't apply:** the Time topic of the cross-module rules is marked "Not applicable", because tally runs once and has no clock.
+
+## Cost
+
+| Command | Agents |
+| --- | --- |
+| `/module-pipeline:run` | 1 module implementer (sonnet, high) and 1 module reviewer (opus, high) |
+| `/module-pipeline:integrate` | 1 integrator (sonnet, high) and 1 system reviewer (opus, high) |
+
+That is 4 agents on the `balanced` preset, and each one is a full agent session. You can make it cheaper, for example with `effort.preset: economy` (medium everywhere) or just `effort.module_reviewer: medium`.
+
+The plan is in `docs/` (architecture, layout, contracts, cross-module rules, conventions), `tasks/task_manifest.yaml` and `work/prompts/`, with stub files under `src/`, `bin/` and `tests/`.
+
+**Shall I commit the planning output?** That runs `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits it there. After that, the next step is `/module-pipeline:run`.

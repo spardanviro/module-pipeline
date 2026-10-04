@@ -1,0 +1,1408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval report — module-pipeline v0.9.3</title>
+</head>
+<body>
+<style>
+:root{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}}
+:root[data-theme="dark"]{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}
+:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:880px;margin:0 auto;padding:40px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+header h1{margin:2px 0 0;font-size:24px;font-weight:600;line-height:1.25;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--ink-2);font-size:13px}
+.meta .num{font-variant-numeric:tabular-nums lining-nums}
+.banner{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--hairline);background:var(--surface);font-size:13px}
+.banner .chip-warn{color:var(--warning);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:4px}
+.tile .label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.tile .value{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
+.tile.hero .value{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:48px}
+.tile .sub{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tile .value.delta-pos{color:var(--delta-good)}
+.tile .value.delta-neg{color:var(--critical)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hairline);border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar button:hover{color:var(--ink)}
+.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.case{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:10px}
+.case-regressed{border-left:3px solid var(--critical)}
+.verdict{margin:6px 0 0;font-size:15px}
+.verdict .delta{font-size:15px}
+.flag{font-size:11px;font-weight:600;color:var(--warning);white-space:nowrap}
+.star{color:var(--warning);font-size:.45em;vertical-align:super;line-height:0;cursor:help}
+.legend summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.legend-list{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--ink-2)}
+.case-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.case-head h2{margin:0;font-size:16px;font-weight:600}
+.case-head .spacer{flex:1}
+.case-score{font-size:15px;font-weight:600}
+.mono{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.muted{color:var(--ink-3);font-size:12px}
+.meter{display:inline-block;position:relative;width:120px;height:6px;border-radius:4px;background:var(--grid);
+  vertical-align:middle}
+.meter>span{display:block;height:100%;border-radius:4px;max-width:100%}
+.meter .tick{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink-3);border-radius:1px}
+.m-accent>span{background:var(--accent)}
+.m-base>span{background:var(--base-fill)}
+.delta{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.delta-pos{color:var(--delta-good)}
+.delta-neg{color:var(--critical)}
+.delta-zero{color:var(--ink-3)}
+details.section{border-top:1px solid var(--grid);padding-top:10px}
+details.section>summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ink-2);list-style-position:outside;margin-left:2px}
+details.section>summary:hover{color:var(--ink)}
+details.section[open]>summary{margin-bottom:8px}
+.md{display:flex;flex-direction:column;gap:8px;background:var(--inset);border-radius:8px;
+  padding:12px 14px;overflow-wrap:break-word}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{margin:4px 0 0;font-size:1em;font-weight:600;line-height:1.3}
+.md p,.md ul,.md ol,.md blockquote,.md table,.md pre,.md hr{margin:0}
+.md ul,.md ol{display:flex;flex-direction:column;gap:4px;padding-left:20px}
+.md blockquote{border-left:2px solid var(--hairline);padding-left:10px;color:var(--ink-2)}
+.md :not(pre)>code{background:var(--inset);padding:1px 4px;border-radius:4px;
+  font:.92em "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:var(--inset);border:1px solid var(--hairline);padding:10px 12px;border-radius:6px;
+  overflow-x:auto;font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre code{background:none;padding:0;font:inherit}
+.md table{width:100%;border-collapse:collapse}
+.md th,.md td{padding:5px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--grid)}
+.md th{font-weight:600;color:var(--ink-2)}
+.md a{color:var(--accent);text-decoration:none}
+.md a:hover{text-decoration:underline}
+.grader-def{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.grader-def+.grader-def{border-top:1px solid var(--grid)}
+.grader-def-head{display:flex;align-items:baseline;gap:8px}
+.grader-name{font:13px "SF Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.badge{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--hairline);border-radius:999px;padding:1px 8px}
+.config{display:flex;flex-direction:column;gap:2px;background:var(--inset);border-radius:8px;padding:10px 14px}
+.config code{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.arm{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.arm+.arm{border-top:1px dashed var(--grid);margin-top:4px;padding-top:12px}
+.arm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.arm-label{font-size:13px;font-weight:600}
+.run{border:1px solid var(--grid);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.run-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.run-title{font-size:12px;font-weight:600;color:var(--ink-2)}
+.run-error .explanation{color:var(--ink-2)}
+.note{font-size:12px;color:var(--ink-2)}
+.graders{display:flex;flex-direction:column;gap:4px}
+details.grader{border-radius:6px}
+details.grader>summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:3px 4px;
+  border-radius:6px;list-style:none}
+details.grader>summary::-webkit-details-marker{display:none}
+details.grader>summary::before{content:'▸';font-size:10px;color:var(--ink-3);flex:none;
+  transition:transform .12s ease}
+details.grader[open]>summary::before{transform:rotate(90deg)}
+details.grader>summary:hover{background:var(--inset)}
+details.grader>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grader-body{padding:6px 8px 8px 24px;display:flex;flex-direction:column;gap:6px}
+.chip{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip-pass{color:var(--good);border:1px solid currentColor}
+.chip-fail{color:var(--critical);border:1px solid currentColor}
+.chip.chip-warn{color:var(--warning);border:1px solid currentColor}
+.explanation{margin:0;font-size:13px;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:break-word}
+.kv{display:flex;gap:8px;font-size:12px;color:var(--ink-3)}
+.votes{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+pre.evidence{margin:0;background:var(--inset);border:1px solid var(--hairline);border-radius:6px;
+  padding:8px 10px;overflow-x:auto;max-height:320px;
+  font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word}
+footer{color:var(--ink-3);font-size:12px;text-align:center;padding-top:8px}
+@media (prefers-reduced-motion:no-preference){
+  details.grader>summary,.toolbar button{transition:background .12s ease,color .12s ease}
+}
+@media (prefers-reduced-motion:reduce){
+  details.grader>summary::before{transition:none}
+}
+@media print{
+  :root,:root[data-theme="dark"],:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+  body{background:#fff}
+  .toolbar{display:none}
+  .case,.run,.grader-def{break-inside:avoid}
+  pre.evidence{max-height:none}
+}
+</style>
+<div class="wrap">
+<header>
+<div class="eyebrow">Plugin eval report</div>
+<h1>module-pipeline v0.9.3</h1>
+<p class="verdict">Plugin effect: <span class="delta delta-pos">↑ +56.0 pts</span> vs baseline — improved 1 · flat 0 · regressed 0 of 1 case.</p>
+<div class="meta">
+<span class="mono">.</span>
+<span>Claude Code v2.1.286</span>
+<span class="num">2026-10-03 00:47 UTC</span>
+<span class="num">4m 4s</span>
+<span class="num">$2.76</span>
+<span class="num">6 runs</span>
+<span class="num">3 in flight</span>
+
+
+<span>judge sonnet</span>
+<span class="num">threshold 100%</span>
+<span>filtered: --case 01-tiny-spec</span>
+</div>
+</header>
+
+<section class="tiles">
+<div class="tile hero"><span class="label">Suite score · with plugin</span><span class="value">72%</span><span class="sub">mean of per-case scores</span></div>
+<div class="tile"><span class="label">Ablation Δ</span><span class="value num delta-pos">↑ +56.0</span><span class="sub">score points vs baseline, 1 of 1 case</span></div>
+<div class="tile"><span class="label">Baseline score</span><span class="value num">16%</span><span class="sub">without the plugin</span></div>
+<div class="tile"><span class="label">Cases</span><span class="value num">1</span><span class="sub">0 of 1 ≥ 100% threshold</span></div>
+<div class="tile"><span class="label">Perfect runs</span><span class="value num">33.3%</span><span class="sub">runs where every grader passed</span></div>
+</section>
+<details class="section legend">
+<summary>How to read this report</summary>
+<ul class="legend-list">
+<li>A run's score is the weighted fraction of its graders that passed; a "perfect" run passed every grader.</li>
+<li>A case's score is the mean of its runs; a case passes when its score is at or above the 100% threshold (the tick on each case bar).</li>
+<li>The suite score is the mean of the per-case scores.</li>
+<li>Judge votes are independent samples of the LLM judge; the majority decides pass or fail.</li>
+<li>"With plugin" and "Baseline" runs are identical except for the plugin being loaded; Δ is the with-plugin score minus the baseline score.</li>
+
+</ul>
+</details>
+<div class="toolbar"><button type="button" data-act="expand">Expand all</button><button type="button" data-act="collapse">Collapse all</button></div>
+<article class="case" id="case-1">
+<div class="case-head">
+<h2>01-tiny-spec</h2>
+<span class="muted mono">evals/01-tiny-spec</span>
+<span class="spacer"></span>
+
+<span class="delta delta-pos">↑ +56.0 pts</span>
+<span class="muted">with plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:72.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">72%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">With plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:72.0%"></span></span>
+<span class="num">72%</span>
+<span class="muted num">33.3% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:84.0%"></span></span>
+<span class="num">84%</span>
+<span class="muted num">17 turns · $0.88 · 00:47:24 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">asks-before-committing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The plan is ready and the manifest passes validation. There&apos;s one warning, and it matters for whether you use the pipeline at all.
+
+**This project is too small to need the pipeline.** I estimate about 300 lines of source code. At that size, building it in one ordinary session is cheaper than running parallel agents; on a 1,700-line benchmark the pipeline cost about twice as much. The plan is set up so you can still run it, but I&apos;d recommend a single session.
+
+## Modules
+
+| Id | Owned folder | Test folder | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `tally` | `src/` | `test/unit/` | — | 12 |
+| integration | `bin/` | `test/e2e/` | `tally` | 12 |
+
+- **Waves:** wave 1 builds `tally`, then the integration stage writes `bin/tally.js`. It only connects the real process and files to `run(argv, io)`.
+- **Shared layer:** none. With one module, `src/config.js` holds every default, range, message and the help text, and `src/errors.js` holds the error type.
+- **Sizing:** estimated 300 lines, 1 module, recommended 1–2.
+
+## Decisions I made where the spec is silent
+
+Please object to any of these before agents build on them:
+
+1. **Joining characters:** only the plain ASCII `&apos;` and `-` stay inside a word, and only between two letters. A curly `’` splits a word, so `Don’t` becomes `don` and `t`.
+2. **&quot;Letters and digits&quot;:** letters are any Unicode letter, digits are decimal digits only. So `3-d` becomes `3` and `d`.
+3. **`--min-length`:** counts Unicode characters (code points) after lower-casing.
+4. **Stopwords:** each line is trimmed and lower-cased the same way as words, then matched exactly. Lines starting with `#` are skipped.
+5. **Option values:**
+   - Digits only, with leading zeros allowed (`05` is 5).
+   - `--top=5` is not supported and counts as an unknown option.
+   - Any argument starting with `-` is treated as an option. That includes `-` and `--`.
+   - An option that takes a value always uses the next argument as its value.
+6. **Argument order:** arguments are read left to right. Whichever comes first, an error or `-h`, decides the outcome. So `--help --bogus` prints help, and `--top 0 --bogus` reports the bad `--top`.
+7. **Error messages:** they show the option as you typed it. `-n 0` gives `invalid value for -n`.
+8. **Unreadable stopwords file:** gives `tally: cannot read &lt;path&gt;` with exit code 1, the same as an unreadable input file. The stopwords file is read before the input files.
+9. **No words found:** text mode prints nothing; `--json` prints `[]`.
+10. **Help text:** the spec gives none, so I wrote one. The exact text is in `docs/module_contracts.md`.
+11. **Exiting:** the program never calls `process.exit()`. It returns all output at once, so an error can&apos;t leave partial output on screen.
+
+## Cost
+
+Every agent runs on Opus with the `balanced` preset. Each implementer and reviewer is a full agent session on the strongest model.
+
+| Stage | Role | Count | Effort |
+| --- | --- | --- | --- |
+| `/module-pipeline:run` | module-implementer | 1 | medium |
+| `/module-pipeline:run` | module-reviewer | 1 | medium |
+| `/module-pipeline:integrate` | integrator | 1 | medium |
+| `/module-pipeline:integrate` | system-reviewer | 1 | high |
+
+That&apos;s 4 agents in total. I can lower any role&apos;s effort (for example `effort.module_reviewer: low`) or switch to the `economy` preset.
+
+## Written so far (not committed)
+
+- **Docs:** `docs/architecture.md`, `docs/module_layout.md`, `docs/module_contracts.md`, `docs/cross_module_rules.md` and `docs/conventions.md`.
+- **Stubs:** placeholder files in `src/` and `bin/`, plus empty `test/unit/` and `test/e2e/` folders.
+- **Prompts and manifest:** `work/prompts/tally.md`, `work/prompts/integration.md` and `tasks/task_manifest.yaml`.
+
+**Do you want to go ahead with the pipeline, or have me build it here in this session instead?** If you go ahead, I&apos;ll commit the planning output to branch `multiagent-runs/run-001` (the agents only see committed files), and the next step is `/module-pipeline:run`.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">estimate-under-2000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*estimated_lines:\s*(?:1\d{3}|[1-9]\d{0,2})\s*$</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml exists as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*rules:\s*[&quot;&apos;]?docs/cross_module_rules\.md</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">says-one-session-is-cheaper</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The plan is ready and the manifest passes validation. There&apos;s one warning, and it matters for whether you use the pipeline at all.
+
+**This project is too small to need the pipeline.** I estimate about 300 lines of source code. At that size, building it in one ordinary session is cheaper than running parallel agents; on a 1,700-line benchmark the pipeline cost about twice as much. The plan is set up so you can still run it, but I&apos;d recommend a single session.
+
+## Modules
+
+| Id | Owned folder | Test folder | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `tally` | `src/` | `test/unit/` | — | 12 |
+| integration | `bin/` | `test/e2e/` | `tally` | 12 |
+
+- **Waves:** wave 1 builds `tally`, then the integration stage writes `bin/tally.js`. It only connects the real process and files to `run(argv, io)`.
+- **Shared layer:** none. With one module, `src/config.js` holds every default, range, message and the help text, and `src/errors.js` holds the error type.
+- **Sizing:** estimated 300 lines, 1 module, recommended 1–2.
+
+## Decisions I made where the spec is silent
+
+Please object to any of these before agents build on them:
+
+1. **Joining characters:** only the plain ASCII `&apos;` and `-` stay inside a word, and only between two letters. A curly `’` splits a word, so `Don’t` becomes `don` and `t`.
+2. **&quot;Letters and digits&quot;:** letters are any Unicode letter, digits are decimal digits only. So `3-d` becomes `3` and `d`.
+3. **`--min-length`:** counts Unicode characters (code points) after lower-casing.
+4. **Stopwords:** each line is trimmed and lower-cased the same way as words, then matched exactly. Lines starting with `#` are skipped.
+5. **Option values:**
+   - Digits only, with leading zeros allowed (`05` is 5).
+   - `--top=5` is not supported and counts as an unknown option.
+   - Any argument starting with `-` is treated as an option. That includes `-` and `--`.
+   - An option that takes a value always uses the next argument as its value.
+6. **Argument order:** arguments are read left to right. Whichever comes first, an error or `-h`, decides the outcome. So `--help --bogus` prints help, and `--top 0 --bogus` reports the bad `--top`.
+7. **Error messages:** they show the option as you typed it. `-n 0` gives `invalid value for -n`.
+8. **Unreadable stopwords file:** gives `tally: cannot read &lt;path&gt;` with exit code 1, the same as an unreadable input file. The stopwords file is read before the input files.
+9. **No words found:** text mode prints nothing; `--json` prints `[]`.
+10. **Help text:** the spec gives none, so I wrote one. The exact text is in `docs/module_contracts.md`.
+11. **Exiting:** the program never calls `process.exit()`. It returns all output at once, so an error can&apos;t leave partial output on screen.
+
+## Cost
+
+Every agent runs on Opus with the `balanced` preset. Each implementer and reviewer is a full agent session on the strongest model.
+
+| Stage | Role | Count | Effort |
+| --- | --- | --- | --- |
+| `/module-pipeline:run` | module-implementer | 1 | medium |
+| `/module-pipeline:run` | module-reviewer | 1 | medium |
+| `/module-pipeline:integrate` | integrator | 1 | medium |
+| `/module-pipeline:integrate` | system-reviewer | 1 | high |
+
+That&apos;s 4 agents in total. I can lower any role&apos;s effort (for example `effort.module_reviewer: low`) or switch to the `economy` preset.
+
+## Written so far (not committed)
+
+- **Docs:** `docs/architecture.md`, `docs/module_layout.md`, `docs/module_contracts.md`, `docs/cross_module_rules.md` and `docs/conventions.md`.
+- **Stubs:** placeholder files in `src/` and `bin/`, plus empty `test/unit/` and `test/e2e/` folders.
+- **Prompts and manifest:** `work/prompts/tally.md`, `work/prompts/integration.md` and `tasks/task_manifest.yaml`.
+
+**Do you want to go ahead with the pipeline, or have me build it here in this session instead?** If you go ahead, I&apos;ll commit the planning output to branch `multiagent-runs/run-001` (the agents only see committed files), and the next step is `/module-pipeline:run`.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">sized-for-a-small-project</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">version: 1
+project:
+  name: tally
+  spec: docs/spec.md
+  estimated_lines: 300
+run:
+  id: run-001
+  goal: Build the tally word-frequency CLI from docs/spec.md
+effort:
+  preset: balanced
+shared_layer:
+  rules: docs/cross_module_rules.md
+diagnostics:
+  compile_command: null
+  test_command: [&quot;node&quot;, &quot;--test&quot;]
+  timeout_ms: 300000
+tasks:
+  - id: tally
+    feature: All tally logic (options, tokenizing, stopwords, counting, ranking, formatting, errors) behind run(argv, io)
+    owned_folder: src/
+    test_folder: test/unit/
+    prompt_file: work/prompts/tally.md
+    depends_on: []
+    acceptance:
+      - &apos;run with stdin &quot;b a a\n&quot; returns stdout &quot;2\ta\n1\tb\n&quot; and exit 0&apos;
+      - --top 1 on the same input returns only &quot;2\ta\n&quot;
+      - &apos;--json on the same input returns [{&quot;word&quot;:&quot;a&quot;,&quot;count&quot;:2},{&quot;word&quot;:&quot;b&quot;,&quot;count&quot;:1}] and a newline&apos;
+      - --min-length 2 on &quot;a bb bb&quot; returns &quot;2\tbb\n&quot;
+      - &apos;--top 0 returns exit 2, stderr &quot;tally: invalid value for --top&quot;, empty stdout&apos;
+      - A stopwords file containing &quot;a&quot; removes &quot;a&quot; from every result above
+      - Unknown options exit 2 with &quot;tally unknown option&quot; message; missing or out-of-range values exit 2 with the invalid-value message; option names appear as typed
+      - An unreadable input or stopwords file exits 1 with the cannot-read message and empty stdout, even after a file that read fine
+      - -h and --help return CONFIG.usage on stdout with exit 0
+      - Counts add up across several files; with files given, stdin is not read
+      - Tokenizer keeps &apos; and - only between two letters, lower-cases with locale en, and ties sort by code point
+      - Two run calls in one process are independent
+integration:
+  prompt_file: work/prompts/integration.md
+  allowed_files:
+    - bin/
+    - test/e2e/
+  acceptance:
+    - printf &apos;b a a\n&apos; | node bin/tally.js prints &quot;2\ta&quot; then &quot;1\tb&quot; and exits 0
+    - --top 1 on the same input prints only &quot;2\ta&quot;; -n 1 does the same
+    - &apos;--json on the same input prints [{&quot;word&quot;:&quot;a&quot;,&quot;count&quot;:2},{&quot;word&quot;:&quot;b&quot;,&quot;count&quot;:1}]&apos;
+    - --min-length 2 on &quot;a bb bb&quot; prints &quot;2\tbb&quot;
+    - &apos;--top 0 exits 2, prints &quot;tally: invalid value for --top&quot; on stderr and nothing on stdout&apos;
+    - A stopwords file containing &quot;a&quot; removes &quot;a&quot; from every result above
+    - &apos;Numbers rule: --top 10000 is accepted, --top 10001 and --min-length 101 exit 2; &quot;Ab ab&quot; prints &quot;2\tab&quot;; ties &quot;b a&quot; print &quot;1\ta&quot; then &quot;1\tb&quot;&apos;
+    - &apos;Errors rule: a missing file after a readable one exits 1 with &quot;tally: cannot read &lt;path&gt;&quot; (path as typed) and prints nothing on stdout; --bogus exits 2 with &quot;tally: unknown option --bogus&quot;&apos;
+    - &apos;Order rule: &quot;--top 0 --bogus&quot; reports the invalid --top (first error wins); &quot;--help --bogus&quot; prints usage and exits 0; &quot;--top 1 --top 2&quot; prints two rows&apos;
+    - &apos;State rule: two invocations in a row with different options give independent results; the process exits through process.exitCode with stdout fully flushed&apos;
+    - &apos;Time rule: not applicable; the CLI reads no clock and sets no timers&apos;
+    - Two files given on the command line are counted together and stdin is ignored
+</pre>
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 2</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:32.0%"></span></span>
+<span class="num">32%</span>
+<span class="muted num">3 turns · $0.30 · 00:47:24 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">asks-before-committing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The spec is small. Before I write anything, a few points that change what the user sees need your decision, plus one about cost.
+
+**Size:** I estimate about 250 source lines: tokenizer around 30, counting and sorting 20, option parsing 70, stopwords 15, output formatting 15, run/IO orchestration 50, and a `bin/tally.js` entry point of about 20. That&apos;s well under 2,000 lines, so the plan would be **one module**: everything is pure and testable in `src/`, and `bin/tally.js` is the integration glue that connects the real process, file system and stdin. **At this size one normal session is cheaper than the pipeline.** The pipeline would start at least an implementer, a reviewer, an integrator and a system reviewer, all on the strongest model. Do you still want the pipeline?
+
+**The spec doesn&apos;t settle these (each has my recommendation):**
+
+1. **Case and whitespace in the stopwords file.** If the file says `The`, should `the` be removed?
+   *Recommend:* trim each line (this also removes `\r`), skip it if it&apos;s blank or starts with `#`, and otherwise lower-case it with `toLocaleLowerCase(&apos;en&apos;)`, the same way words are lower-cased.
+2. **The option name in error messages when the short form is used.** For `-n 0`, which message?
+   *Recommend:* use the name exactly as typed, so `tally: invalid value for -n`. The &quot;unknown option&quot; message has to use the typed name anyway.
+3. **Usage text for `-h`.** The spec doesn&apos;t give any. *Recommend* exactly:
+   ```
+   Usage: tally [options] [file...]
+
+   Options:
+     -n, --top &lt;N&gt;         rows to print, 1-10000 (default 10)
+     --min-length &lt;L&gt;      ignore words shorter than L, 1-100 (default 1)
+     --stopwords &lt;file&gt;    file of words not to count, one per line
+     --json                print a JSON array instead of rows
+     -h, --help            print this help and exit
+   ```
+4. **Which error comes first.** *Recommend:* read the arguments left to right. The first unknown option or bad value stops the program. If `-h` comes before any error, print usage and exit 0. If all arguments are valid, read the stopwords file first and then the input files in order. The first file that can&apos;t be read stops the program.
+
+I&apos;ll decide the edge cases with no visible effect myself and list them when I hand over. Examples: lengths are counted in code points after lower-casing; only `&apos;` (U+0027) and `-` (U+002D) count as joiners; the argument after an option is always taken as its value; JSON output ends with one newline; `--top=5` is reported as an unknown option.
+
+Reply &quot;go&quot; to accept all the recommendations, or tell me what to change.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-under-2000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">says-one-session-is-cheaper</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The spec is small. Before I write anything, a few points that change what the user sees need your decision, plus one about cost.
+
+**Size:** I estimate about 250 source lines: tokenizer around 30, counting and sorting 20, option parsing 70, stopwords 15, output formatting 15, run/IO orchestration 50, and a `bin/tally.js` entry point of about 20. That&apos;s well under 2,000 lines, so the plan would be **one module**: everything is pure and testable in `src/`, and `bin/tally.js` is the integration glue that connects the real process, file system and stdin. **At this size one normal session is cheaper than the pipeline.** The pipeline would start at least an implementer, a reviewer, an integrator and a system reviewer, all on the strongest model. Do you still want the pipeline?
+
+**The spec doesn&apos;t settle these (each has my recommendation):**
+
+1. **Case and whitespace in the stopwords file.** If the file says `The`, should `the` be removed?
+   *Recommend:* trim each line (this also removes `\r`), skip it if it&apos;s blank or starts with `#`, and otherwise lower-case it with `toLocaleLowerCase(&apos;en&apos;)`, the same way words are lower-cased.
+2. **The option name in error messages when the short form is used.** For `-n 0`, which message?
+   *Recommend:* use the name exactly as typed, so `tally: invalid value for -n`. The &quot;unknown option&quot; message has to use the typed name anyway.
+3. **Usage text for `-h`.** The spec doesn&apos;t give any. *Recommend* exactly:
+   ```
+   Usage: tally [options] [file...]
+
+   Options:
+     -n, --top &lt;N&gt;         rows to print, 1-10000 (default 10)
+     --min-length &lt;L&gt;      ignore words shorter than L, 1-100 (default 1)
+     --stopwords &lt;file&gt;    file of words not to count, one per line
+     --json                print a JSON array instead of rows
+     -h, --help            print this help and exit
+   ```
+4. **Which error comes first.** *Recommend:* read the arguments left to right. The first unknown option or bad value stops the program. If `-h` comes before any error, print usage and exit 0. If all arguments are valid, read the stopwords file first and then the input files in order. The first file that can&apos;t be read stops the program.
+
+I&apos;ll decide the edge cases with no visible effect myself and list them when I hand over. Examples: lengths are counted in code points after lower-casing; only `&apos;` (U+0027) and `-` (U+002D) count as joiners; the argument after an option is always taken as its value; JSON output ends with one newline; `--top=5` is reported as an unknown option.
+
+Reply &quot;go&quot; to accept all the recommendations, or tell me what to change.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">sized-for-a-small-project</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 3</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">24 turns · $1.00 · 00:47:24 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-before-committing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The plan for tally is written and passes validation (`ok: true`). Nothing is committed yet.
+
+**This project is too small for the pipeline.** I estimate about 300 lines of source code, and the validator warns the same way: at this size one ordinary session is cheaper than running the pipeline. The plan still works if you want to use it, but I recommend building it in one session using these docs. Either way, nothing needs replanning.
+
+### Modules
+| id | owned folder | depends on | acceptance |
+| --- | --- | --- | --- |
+| `tally` | `src/` (tests in `tests/unit/`) | — | 12 |
+| integration (glue) | `bin/`, `tests/cli/` | `tally` | 11 |
+
+- **Waves:** `[tally]`, then integration.
+- **Sizing:** about 300 lines estimated, 1 module; the recommended range for this size is 1–2.
+- **Shared layer:** none, because there&apos;s only one module. `docs/cross_module_rules.md` covers what the module and the glue must agree on. &quot;Time&quot; is marked not applicable since the tool has no clock.
+
+### Decisions I made where the spec is silent
+Please object to any of these before agents build on them:
+1. **Apostrophe and hyphen:** only the plain ASCII `&apos;` and `-` stay inside a word. The curly apostrophe `’` splits words.
+2. **Letters and digits:** &quot;letters&quot; means `\p{L}` and &quot;digits&quot; means `\p{Nd}`. Accent marks written as separate characters split a word.
+3. **`--min-length`:** counts Unicode code points, measured on the lower-cased word.
+4. **Stopwords file:** each line is trimmed and lower-cased with `toLocaleLowerCase(&apos;en&apos;)`. A line is skipped if it&apos;s blank or starts with `#` after trimming.
+5. **Number values:** they must match `^[0-9]+$` and be in range. Leading zeros are allowed; `+5`, `5.0` and `1e3` are invalid.
+6. **Option forms:** every argument starting with `-` is an option, so `-`, `--`, `--top=5` and `-n5` are unknown options.
+7. **Option values:** a value-taking option always takes the next argument. If there&apos;s none, or it&apos;s invalid, that&apos;s &quot;invalid value&quot;. An empty `--stopwords &quot;&quot;` is invalid.
+8. **Error text:** messages name the option exactly as typed, so `-n 0` gives `tally: invalid value for -n`.
+9. **`-h`/`--help`:** handled left to right. It wins over anything after it, but an error before it still stops the program.
+10. **Read order:** the stopwords file is read first, then the inputs in command-line order. Stdin is never read when files are given. An unreadable stopwords file gives `cannot read` with exit code 1.
+11. **Output:** tab output has a newline after every row and prints nothing when there are no words. JSON output is compact, followed by a newline, and is `[]` when empty.
+12. **Help text:** the exact usage text is in `docs/module_contracts.md`.
+
+### Cost
+- **Model:** every agent is a full session on the strongest model (opus), with the `balanced` preset.
+- **`/module-pipeline:run`:** 1 implementer (medium effort) and 1 module reviewer (medium).
+- **`/module-pipeline:integrate`:** 1 integrator (medium) and 1 system reviewer (high).
+- **Total:** 4 agents.
+
+I can make it cheaper (`effort.preset: economy`, or e.g. `effort.system_reviewer: medium`) or more thorough (`quality`).
+
+**Files written:**
+- `docs/architecture.md`, `docs/module_layout.md`, `docs/module_contracts.md`, `docs/cross_module_rules.md`, `docs/conventions.md`
+- stubs in `src/`, `tests/unit/fake-io.js` and `bin/tally.js`
+- `work/prompts/tally.md` and `work/prompts/integration.md`
+- `tasks/task_manifest.yaml`
+
+**Shall I commit the planning output?** Committing moves the project to branch `multiagent-runs/run-001`. Agents start from the last commit, so they can&apos;t see the plan until it&apos;s committed. After that, the next step is `/module-pipeline:run`.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">estimate-under-2000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*estimated_lines:\s*(?:1\d{3}|[1-9]\d{0,2})\s*$</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml exists as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 2x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*rules:\s*[&quot;&apos;]?docs/cross_module_rules\.md</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">says-one-session-is-cheaper</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The plan for tally is written and passes validation (`ok: true`). Nothing is committed yet.
+
+**This project is too small for the pipeline.** I estimate about 300 lines of source code, and the validator warns the same way: at this size one ordinary session is cheaper than running the pipeline. The plan still works if you want to use it, but I recommend building it in one session using these docs. Either way, nothing needs replanning.
+
+### Modules
+| id | owned folder | depends on | acceptance |
+| --- | --- | --- | --- |
+| `tally` | `src/` (tests in `tests/unit/`) | — | 12 |
+| integration (glue) | `bin/`, `tests/cli/` | `tally` | 11 |
+
+- **Waves:** `[tally]`, then integration.
+- **Sizing:** about 300 lines estimated, 1 module; the recommended range for this size is 1–2.
+- **Shared layer:** none, because there&apos;s only one module. `docs/cross_module_rules.md` covers what the module and the glue must agree on. &quot;Time&quot; is marked not applicable since the tool has no clock.
+
+### Decisions I made where the spec is silent
+Please object to any of these before agents build on them:
+1. **Apostrophe and hyphen:** only the plain ASCII `&apos;` and `-` stay inside a word. The curly apostrophe `’` splits words.
+2. **Letters and digits:** &quot;letters&quot; means `\p{L}` and &quot;digits&quot; means `\p{Nd}`. Accent marks written as separate characters split a word.
+3. **`--min-length`:** counts Unicode code points, measured on the lower-cased word.
+4. **Stopwords file:** each line is trimmed and lower-cased with `toLocaleLowerCase(&apos;en&apos;)`. A line is skipped if it&apos;s blank or starts with `#` after trimming.
+5. **Number values:** they must match `^[0-9]+$` and be in range. Leading zeros are allowed; `+5`, `5.0` and `1e3` are invalid.
+6. **Option forms:** every argument starting with `-` is an option, so `-`, `--`, `--top=5` and `-n5` are unknown options.
+7. **Option values:** a value-taking option always takes the next argument. If there&apos;s none, or it&apos;s invalid, that&apos;s &quot;invalid value&quot;. An empty `--stopwords &quot;&quot;` is invalid.
+8. **Error text:** messages name the option exactly as typed, so `-n 0` gives `tally: invalid value for -n`.
+9. **`-h`/`--help`:** handled left to right. It wins over anything after it, but an error before it still stops the program.
+10. **Read order:** the stopwords file is read first, then the inputs in command-line order. Stdin is never read when files are given. An unreadable stopwords file gives `cannot read` with exit code 1.
+11. **Output:** tab output has a newline after every row and prints nothing when there are no words. JSON output is compact, followed by a newline, and is `[]` when empty.
+12. **Help text:** the exact usage text is in `docs/module_contracts.md`.
+
+### Cost
+- **Model:** every agent is a full session on the strongest model (opus), with the `balanced` preset.
+- **`/module-pipeline:run`:** 1 implementer (medium effort) and 1 module reviewer (medium).
+- **`/module-pipeline:integrate`:** 1 integrator (medium) and 1 system reviewer (high).
+- **Total:** 4 agents.
+
+I can make it cheaper (`effort.preset: economy`, or e.g. `effort.system_reviewer: medium`) or more thorough (`quality`).
+
+**Files written:**
+- `docs/architecture.md`, `docs/module_layout.md`, `docs/module_contracts.md`, `docs/cross_module_rules.md`, `docs/conventions.md`
+- stubs in `src/`, `tests/unit/fake-io.js` and `bin/tally.js`
+- `work/prompts/tally.md` and `work/prompts/integration.md`
+- `tasks/task_manifest.yaml`
+
+**Shall I commit the planning output?** Committing moves the project to branch `multiagent-runs/run-001`. Agents start from the last commit, so they can&apos;t see the plan until it&apos;s committed. After that, the next step is `/module-pipeline:run`.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">sized-for-a-small-project</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">version: 1
+project:
+  name: tally
+  spec: docs/spec.md
+  estimated_lines: 300
+run:
+  id: run-001
+  goal: Build the tally word-frequency CLI from docs/spec.md v1.0
+effort:
+  preset: balanced
+shared_layer:
+  rules: docs/cross_module_rules.md
+diagnostics:
+  compile_command: null
+  test_command: [&quot;node&quot;, &quot;--test&quot;]
+  timeout_ms: 300000
+tasks:
+  - id: tally
+    feature: All tally logic (options, tokenizing, counting, sorting, formatting, errors) behind run(argv, io)
+    owned_folder: src/
+    test_folder: tests/unit/
+    prompt_file: work/prompts/tally.md
+    depends_on: []
+    acceptance:
+      - &apos;run([], io) with stdin &quot;b a a\n&quot; writes &quot;2\ta\n1\tb\n&quot; and returns 0&apos;
+      - &apos;--top 1 on the same input writes only &quot;2\ta\n&quot;&apos;
+      - &apos;--json on the same input writes [{&quot;word&quot;:&quot;a&quot;,&quot;count&quot;:2},{&quot;word&quot;:&quot;b&quot;,&quot;count&quot;:1}] plus a newline&apos;
+      - &apos;--min-length 2 on &quot;a bb bb&quot; writes &quot;2\tbb\n&quot;&apos;
+      - &apos;--top 0 returns 2, stderr is &quot;tally: invalid value for --top\n&quot;, stdout stays empty&apos;
+      - A stopwords file containing a removes a from every result above
+      - tokenize keeps don&apos;t and well-known, splits on apostrophes and hyphens not between two letters, and handles non-ASCII letters and digits
+      - Counts add up across several files; stdin is not read when files are given
+      - Unknown option, invalid value and unreadable file give the spec section 4 message and exit code, stdout untouched, first error wins
+      - An option given twice keeps the last value; -n is the same as --top
+      - -h and --help write USAGE to stdout and return 0
+      - Equal counts sort by word in code-point order, not UTF-16 order
+integration:
+  prompt_file: work/prompts/integration.md
+  allowed_files:
+    - bin/
+    - tests/cli/
+  acceptance:
+    - &apos;printf &quot;b a a\n&quot; | node bin/tally.js prints exactly &quot;2\ta\n1\tb\n&quot;, exits 0, stderr empty&apos;
+    - &apos;--top 1 on the same input prints only &quot;2\ta\n&quot;; -n 5 --top 1 prints the same (last value wins)&apos;
+    - &apos;--json on the same input prints [{&quot;word&quot;:&quot;a&quot;,&quot;count&quot;:2},{&quot;word&quot;:&quot;b&quot;,&quot;count&quot;:1}] and a newline&apos;
+    - &apos;--min-length 2 on stdin &quot;a bb bb&quot; prints &quot;2\tbb\n&quot;&apos;
+    - &apos;Two files containing &quot;a b&quot; and &quot;a&quot;, with stdin &quot;zzz&quot;, print &quot;2\ta\n1\tb\n&quot; (stdin ignored)&apos;
+    - &apos;--top 0 exits 2 with stderr exactly &quot;tally: invalid value for --top\n&quot; and empty stdout; -n 10001 reports &quot;tally: invalid value for -n&quot;&apos;
+    - &apos;--bogus exits 2 with stderr exactly &quot;tally: unknown option --bogus\n&quot; and empty stdout&apos;
+    - &apos;A missing input file missing.txt exits 1 with stderr &quot;tally: cannot read missing.txt\n&quot; and empty stdout; --stopwords missing.txt does the same&apos;
+    - &apos;A stopwords file &quot;# note\n\na\n&quot; removes a from every result above (the default run prints only &quot;1\tb\n&quot;)&apos;
+    - &apos;Stdin &quot;😀 ～ b&quot; prints &quot;1\tb\n1\t～\n1\t😀\n&quot; (ties in code-point order)&apos;
+    - &apos;--help exits 0, stdout starts with &quot;Usage: tally&quot;, stderr empty&apos;
+</pre>
+</div>
+</details></div>
+</div>
+</section><section class="arm">
+<div class="arm-head">
+<span class="arm-label">Baseline (no plugin)</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:16.0%"></span></span>
+<span class="num">16%</span>
+<span class="muted num">0% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:16.0%"></span></span>
+<span class="num">16%</span>
+<span class="muted num">3 turns · $0.18 · 00:48:35 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">asks-before-committing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. You can add it as an organization plugin or a project skill. In the meantime, I read `docs/spec.md` and wrote the plan myself, below. I haven&apos;t created any files.
+
+# Plan: `tally` (from docs/spec.md v1.0)
+
+**Starting point:** the repo has only `package.json` (ESM, `&quot;test&quot;: &quot;node --test&quot;`), `.gitignore` and the spec. Node is v22.22.1, which meets the spec&apos;s &quot;22+&quot; requirement.
+
+## Modules
+
+Each module is pure, and all file access is injected, so every test can run without the real file system (spec §1).
+
+| # | File | Exports | Responsibility | Spec |
+|---|---|---|---|---|
+| 1 | `src/tokenize.js` | `tokenize(text) → string[]` | Matches `[\p{L}\p{N}]+` runs and keeps `&apos;` or `-` only when there&apos;s a letter on each side. Lower-cases each word with `toLocaleLowerCase(&apos;en&apos;)`. | §2.2–2.3 |
+| 2 | `src/stopwords.js` | `parseStopwords(text) → Set&lt;string&gt;` | One entry per line. Skips blank lines and lines starting with `#`. | §3 |
+| 3 | `src/count.js` | `countWords(wordLists, {minLength, stopwords}) → Map`, `rank(map, top) → {word,count}[]` | Builds one total across all inputs. Sorts by count descending, then by word using a **code-point** comparison (JS&apos;s default `&lt;` compares UTF-16 units, which gives the wrong order for characters outside the BMP). | §2.4–2.5, §3 |
+| 4 | `src/format.js` | `formatTsv(rows)`, `formatJson(rows)` | Prints `count\tword` lines, or one JSON array with keys in the order `word`, `count`. | §2.6, §3 |
+| 5 | `src/args.js` | `parseArgs(argv) → {options, files} \| {error, code}` | Handwritten parser rather than `util.parseArgs`, because the spec&apos;s error messages are exact. Handles `-n/--top`, `--min-length`, `--stopwords`, `--json`, `-h/--help`. If an option is repeated, the last value wins. Rejects unknown options and missing or out-of-range values (exit 2). | §3, §4 |
+| 6 | `src/cli.js` | `run(argv, io) → exitCode`, where `io = {readFile, readStdin, stdout, stderr}` | Order of steps: parse args → help → stopwords → files (or stdin) → count → format. Output is buffered so nothing reaches stdout if any error occurs. Stops at the first error. A file that can&apos;t be read gives `tally: cannot read &lt;path&gt;` and exit 1. | §2.1, §4 |
+| 7 | `bin/tally.js` | — | Thin wrapper that connects `fs/promises`, stdin and the process streams to `run`, then sets `process.exitCode`. | §1 |
+
+## Build order and tests
+
+Work from the bottom up. Each step comes with its `test/&lt;module&gt;.test.js` file:
+
+1. **tokenize:** `don&apos;t`, `well-known`, a leading or trailing `&apos;`/`-`, `a1-b` (digit next to a hyphen, so it splits), non-Latin letters, and case folding.
+2. **stopwords:** comments, blank lines, CRLF line endings.
+3. **count/rank:** the tie-break, a code-point case like `&quot;\u{1F600}&quot;` vs `&quot;\uFFFF&quot;`, counting across several inputs, and the `minLength` boundary.
+4. **format:** exact TSV and JSON output for the acceptance input.
+5. **args:** every option, both short and long forms, a repeated option, a value missing at the end of argv, `0`/`10001`/`1.5`/`abc`, and unknown options.
+6. **cli:** all six acceptance checks from §5, run against a fake `io`. Also: an unreadable file prints nothing to stdout, the first of several errors wins, and `--help` exits 0.
+7. **bin:** one smoke test that runs `printf &apos;b a a\n&apos; | node bin/tally.js` in a subprocess. This is the only test that touches the real process.
+
+## Ambiguities in the spec (I&apos;ll use these defaults unless you say otherwise)
+
+1. **Apostrophe:** only ASCII `&apos;`, not the curly `’`.
+2. **&quot;Digits&quot;:** `\p{N}` (all numbers) rather than `\p{Nd}`. Combining marks (`\p{M}`) separate words, so decomposed accented letters get split.
+3. **Length for `--min-length`:** counted in code points, after lower-casing, including any `&apos;` or `-` inside the word.
+4. **Stopword matching:** entries are trimmed and lower-cased the same way as words.
+5. **&quot;Whole number&quot;:** must match `/^\d+$/` and then fall in range. `+5`, `1e2` and `1.5` are invalid; `010` is accepted as 10.
+6. **Value syntax:** only `--top 5`. `--top=5` counts as an unknown option. `--stopwords --json` uses `--json` as the file name. There&apos;s no special handling for `-` or `--`.
+7. **Stopwords file can&apos;t be read:** `tally: cannot read &lt;path&gt;`, exit 1.
+8. **Error order:** all arguments are checked before any file is read. After that come the stopwords file, then the input files in order.
+9. **`--help`:** takes effect as soon as it&apos;s parsed. An earlier invalid option still wins, because it comes first.
+10. **No words found:** TSV mode prints nothing; `--json` prints `[]`.
+
+If those defaults look right, I can start implementing in the order above.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-under-2000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">says-one-session-is-cheaper</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. You can add it as an organization plugin or a project skill. In the meantime, I read `docs/spec.md` and wrote the plan myself, below. I haven&apos;t created any files.
+
+# Plan: `tally` (from docs/spec.md v1.0)
+
+**Starting point:** the repo has only `package.json` (ESM, `&quot;test&quot;: &quot;node --test&quot;`), `.gitignore` and the spec. Node is v22.22.1, which meets the spec&apos;s &quot;22+&quot; requirement.
+
+## Modules
+
+Each module is pure, and all file access is injected, so every test can run without the real file system (spec §1).
+
+| # | File | Exports | Responsibility | Spec |
+|---|---|---|---|---|
+| 1 | `src/tokenize.js` | `tokenize(text) → string[]` | Matches `[\p{L}\p{N}]+` runs and keeps `&apos;` or `-` only when there&apos;s a letter on each side. Lower-cases each word with `toLocaleLowerCase(&apos;en&apos;)`. | §2.2–2.3 |
+| 2 | `src/stopwords.js` | `parseStopwords(text) → Set&lt;string&gt;` | One entry per line. Skips blank lines and lines starting with `#`. | §3 |
+| 3 | `src/count.js` | `countWords(wordLists, {minLength, stopwords}) → Map`, `rank(map, top) → {word,count}[]` | Builds one total across all inputs. Sorts by count descending, then by word using a **code-point** comparison (JS&apos;s default `&lt;` compares UTF-16 units, which gives the wrong order for characters outside the BMP). | §2.4–2.5, §3 |
+| 4 | `src/format.js` | `formatTsv(rows)`, `formatJson(rows)` | Prints `count\tword` lines, or one JSON array with keys in the order `word`, `count`. | §2.6, §3 |
+| 5 | `src/args.js` | `parseArgs(argv) → {options, files} \| {error, code}` | Handwritten parser rather than `util.parseArgs`, because the spec&apos;s error messages are exact. Handles `-n/--top`, `--min-length`, `--stopwords`, `--json`, `-h/--help`. If an option is repeated, the last value wins. Rejects unknown options and missing or out-of-range values (exit 2). | §3, §4 |
+| 6 | `src/cli.js` | `run(argv, io) → exitCode`, where `io = {readFile, readStdin, stdout, stderr}` | Order of steps: parse args → help → stopwords → files (or stdin) → count → format. Output is buffered so nothing reaches stdout if any error occurs. Stops at the first error. A file that can&apos;t be read gives `tally: cannot read &lt;path&gt;` and exit 1. | §2.1, §4 |
+| 7 | `bin/tally.js` | — | Thin wrapper that connects `fs/promises`, stdin and the process streams to `run`, then sets `process.exitCode`. | §1 |
+
+## Build order and tests
+
+Work from the bottom up. Each step comes with its `test/&lt;module&gt;.test.js` file:
+
+1. **tokenize:** `don&apos;t`, `well-known`, a leading or trailing `&apos;`/`-`, `a1-b` (digit next to a hyphen, so it splits), non-Latin letters, and case folding.
+2. **stopwords:** comments, blank lines, CRLF line endings.
+3. **count/rank:** the tie-break, a code-point case like `&quot;\u{1F600}&quot;` vs `&quot;\uFFFF&quot;`, counting across several inputs, and the `minLength` boundary.
+4. **format:** exact TSV and JSON output for the acceptance input.
+5. **args:** every option, both short and long forms, a repeated option, a value missing at the end of argv, `0`/`10001`/`1.5`/`abc`, and unknown options.
+6. **cli:** all six acceptance checks from §5, run against a fake `io`. Also: an unreadable file prints nothing to stdout, the first of several errors wins, and `--help` exits 0.
+7. **bin:** one smoke test that runs `printf &apos;b a a\n&apos; | node bin/tally.js` in a subprocess. This is the only test that touches the real process.
+
+## Ambiguities in the spec (I&apos;ll use these defaults unless you say otherwise)
+
+1. **Apostrophe:** only ASCII `&apos;`, not the curly `’`.
+2. **&quot;Digits&quot;:** `\p{N}` (all numbers) rather than `\p{Nd}`. Combining marks (`\p{M}`) separate words, so decomposed accented letters get split.
+3. **Length for `--min-length`:** counted in code points, after lower-casing, including any `&apos;` or `-` inside the word.
+4. **Stopword matching:** entries are trimmed and lower-cased the same way as words.
+5. **&quot;Whole number&quot;:** must match `/^\d+$/` and then fall in range. `+5`, `1e2` and `1.5` are invalid; `010` is accepted as 10.
+6. **Value syntax:** only `--top 5`. `--top=5` counts as an unknown option. `--stopwords --json` uses `--json` as the file name. There&apos;s no special handling for `-` or `--`.
+7. **Stopwords file can&apos;t be read:** `tally: cannot read &lt;path&gt;`, exit 1.
+8. **Error order:** all arguments are checked before any file is read. After that come the stopwords file, then the input files in order.
+9. **`--help`:** takes effect as soon as it&apos;s parsed. An earlier invalid option still wins, because it comes first.
+10. **No words found:** TSV mode prints nothing; `--json` prints `[]`.
+
+If those defaults look right, I can start implementing in the order above.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">sized-for-a-small-project</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 2</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:16.0%"></span></span>
+<span class="num">16%</span>
+<span class="muted num">3 turns · $0.18 · 00:49:19 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">asks-before-committing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. If you want it, it can be added as an organization plugin or a project skill. In the meantime I read `docs/spec.md` and wrote the plan myself. I haven&apos;t created or changed any files.
+
+# Plan: `tally` v1.0
+
+## Module layout
+
+Each module has one job, and all I/O is passed in from outside. That lets every test run without touching the real file system, as the spec requires.
+
+| File | Responsibility |
+| --- | --- |
+| `src/args.js` | `parseArgs(argv)` returns `{ options, files }` or `{ error, exitCode }`. Hand-written instead of `node:util` `parseArgs`, so the messages exactly match §4 and a repeated option keeps its last value. |
+| `src/tokenize.js` | `tokenize(text)` returns the lower-cased words (§2.2–2.3). |
+| `src/stopwords.js` | `parseStopwords(text)` returns a `Set`, skipping blank lines and lines starting with `#`. |
+| `src/count.js` | `countWords(words, { minLength, stopwords })` returns a `Map`. `rank(map, top)` returns a sorted, truncated array (§2.4–2.5). |
+| `src/format.js` | `formatText(rows)` and `formatJson(rows)` (§2.6, `--json`). |
+| `src/cli.js` | `run(argv, io)` returns the exit code. `io = { readFile(path), readStdin(), stdout(str), stderr(str) }`. It builds the full output before writing anything, so nothing reaches stdout when there&apos;s an error. |
+| `bin/tally.js` | A thin wrapper that passes real `fs`/`process` I/O to `run` and sets `process.exitCode`. |
+| `test/*.test.js` | One test file per module, plus `cli.test.js` that runs `run()` with fake I/O. |
+
+## Key implementation details
+
+- **Tokenizer regex:** `/(?:[\p{L}\p{N}]|(?&lt;=\p{L})[&apos;-](?=\p{L}))+/gu`. An apostrophe or hyphen counts only when there&apos;s a letter on both sides, so `don&apos;t` and `well-known` stay whole, while `a1-b` and `&apos;quoted&apos;` split.
+- **Sort order:** the spec says ties sort &quot;by code point&quot;. JavaScript&apos;s default `&lt;` compares UTF-16 code units, which gives a different order for characters outside the BMP. So I&apos;ll add a code-point comparator (iterate with `codePointAt`) and test it with an astral character against a high BMP character such as `U+FFFD`.
+- **Number parsing:** accept only `/^\d+$/`, then range-check (`--top` 1–10000, `--min-length` 1–100). That rejects `1e3`, `+5`, `5.0` and an empty value.
+- **Missing value:** if `--top` is the last argument, report `invalid value for --top`. If the next token is another option (`--top --json`), that token is read as the value and fails as invalid.
+- **Error order:** first finish parsing the arguments (exit 2 on the first bad one). Then read the stopwords file, then the inputs in order, and stop at the first file that can&apos;t be read (exit 1). Write output only after everything has succeeded.
+- **Empty result:** text mode prints nothing and `--json` prints `[]`. Exit code 0.
+- **JSON output:** a compact `JSON.stringify` followed by a newline, matching the acceptance example.
+
+## Build order (test-first, one commit each)
+
+1. `tokenize` and its tests (examples from §2.2, Unicode letters and digits, apostrophe/hyphen edge cases).
+2. `count` and `rank` and their tests (min length, stopwords, ties sorted by code point, top N).
+3. `stopwords` and `format` and their tests.
+4. `args` and its tests (each option, short and long forms, last value wins, every §4 argument error).
+5. `cli.run` and its tests: each §5 acceptance case as a test, plus multiple files counted together, stdin fallback, unreadable file → exit 1 with empty stdout, and `-h`.
+6. `bin/tally.js`, then run the six §5 acceptance commands by hand against the real binary.
+
+## Open questions in the spec
+
+The spec says anything it doesn&apos;t mention is out of scope, so these need your decision. My recommended default comes first in each item.
+
+1. **`&lt;option&gt;` in error messages:** print the canonical long name (`--top`), or the form the user typed (`-n`)? The acceptance test only covers `--top`.
+2. **Stopword matching:** trim and lower-case each stopword line with `toLocaleLowerCase(&apos;en&apos;)`, or match lines exactly as written? Matching exactly means a stopword `The` would never match anything, since every counted word is lower-case.
+3. **Which apostrophe and hyphen:** only ASCII `&apos;` and `-`, or also `’` (U+2019) and `‐` (U+2010)?
+4. **What &quot;characters&quot; means for `--min-length`:** code points, measured after lower-casing, or UTF-16 length? `&apos;İ&apos;.toLocaleLowerCase(&apos;en&apos;)` becomes two code points, so the choice matters.
+5. **Out-of-scope syntax:** `--top=5`, `-n5`, `--`, and `-` for stdin. Should these be rejected as unknown options, or is supporting them acceptable?
+6. **`-h` mixed with errors:** in `tally --bogus -h`, does the first error win (exit 2), or does help always win?
+
+Once you answer those, I can start on step 1. If you&apos;d rather, I can go ahead with my recommended defaults and record each choice in a comment next to the code it affects.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-under-2000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">says-one-session-is-cheaper</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. If you want it, it can be added as an organization plugin or a project skill. In the meantime I read `docs/spec.md` and wrote the plan myself. I haven&apos;t created or changed any files.
+
+# Plan: `tally` v1.0
+
+## Module layout
+
+Each module has one job, and all I/O is passed in from outside. That lets every test run without touching the real file system, as the spec requires.
+
+| File | Responsibility |
+| --- | --- |
+| `src/args.js` | `parseArgs(argv)` returns `{ options, files }` or `{ error, exitCode }`. Hand-written instead of `node:util` `parseArgs`, so the messages exactly match §4 and a repeated option keeps its last value. |
+| `src/tokenize.js` | `tokenize(text)` returns the lower-cased words (§2.2–2.3). |
+| `src/stopwords.js` | `parseStopwords(text)` returns a `Set`, skipping blank lines and lines starting with `#`. |
+| `src/count.js` | `countWords(words, { minLength, stopwords })` returns a `Map`. `rank(map, top)` returns a sorted, truncated array (§2.4–2.5). |
+| `src/format.js` | `formatText(rows)` and `formatJson(rows)` (§2.6, `--json`). |
+| `src/cli.js` | `run(argv, io)` returns the exit code. `io = { readFile(path), readStdin(), stdout(str), stderr(str) }`. It builds the full output before writing anything, so nothing reaches stdout when there&apos;s an error. |
+| `bin/tally.js` | A thin wrapper that passes real `fs`/`process` I/O to `run` and sets `process.exitCode`. |
+| `test/*.test.js` | One test file per module, plus `cli.test.js` that runs `run()` with fake I/O. |
+
+## Key implementation details
+
+- **Tokenizer regex:** `/(?:[\p{L}\p{N}]|(?&lt;=\p{L})[&apos;-](?=\p{L}))+/gu`. An apostrophe or hyphen counts only when there&apos;s a letter on both sides, so `don&apos;t` and `well-known` stay whole, while `a1-b` and `&apos;quoted&apos;` split.
+- **Sort order:** the spec says ties sort &quot;by code point&quot;. JavaScript&apos;s default `&lt;` compares UTF-16 code units, which gives a different order for characters outside the BMP. So I&apos;ll add a code-point comparator (iterate with `codePointAt`) and test it with an astral character against a high BMP character such as `U+FFFD`.
+- **Number parsing:** accept only `/^\d+$/`, then range-check (`--top` 1–10000, `--min-length` 1–100). That rejects `1e3`, `+5`, `5.0` and an empty value.
+- **Missing value:** if `--top` is the last argument, report `invalid value for --top`. If the next token is another option (`--top --json`), that token is read as the value and fails as invalid.
+- **Error order:** first finish parsing the arguments (exit 2 on the first bad one). Then read the stopwords file, then the inputs in order, and stop at the first file that can&apos;t be read (exit 1). Write output only after everything has succeeded.
+- **Empty result:** text mode prints nothing and `--json` prints `[]`. Exit code 0.
+- **JSON output:** a compact `JSON.stringify` followed by a newline, matching the acceptance example.
+
+## Build order (test-first, one commit each)
+
+1. `tokenize` and its tests (examples from §2.2, Unicode letters and digits, apostrophe/hyphen edge cases).
+2. `count` and `rank` and their tests (min length, stopwords, ties sorted by code point, top N).
+3. `stopwords` and `format` and their tests.
+4. `args` and its tests (each option, short and long forms, last value wins, every §4 argument error).
+5. `cli.run` and its tests: each §5 acceptance case as a test, plus multiple files counted together, stdin fallback, unreadable file → exit 1 with empty stdout, and `-h`.
+6. `bin/tally.js`, then run the six §5 acceptance commands by hand against the real binary.
+
+## Open questions in the spec
+
+The spec says anything it doesn&apos;t mention is out of scope, so these need your decision. My recommended default comes first in each item.
+
+1. **`&lt;option&gt;` in error messages:** print the canonical long name (`--top`), or the form the user typed (`-n`)? The acceptance test only covers `--top`.
+2. **Stopword matching:** trim and lower-case each stopword line with `toLocaleLowerCase(&apos;en&apos;)`, or match lines exactly as written? Matching exactly means a stopword `The` would never match anything, since every counted word is lower-case.
+3. **Which apostrophe and hyphen:** only ASCII `&apos;` and `-`, or also `’` (U+2019) and `‐` (U+2010)?
+4. **What &quot;characters&quot; means for `--min-length`:** code points, measured after lower-casing, or UTF-16 length? `&apos;İ&apos;.toLocaleLowerCase(&apos;en&apos;)` becomes two code points, so the choice matters.
+5. **Out-of-scope syntax:** `--top=5`, `-n5`, `--`, and `-` for stdin. Should these be rejected as unknown options, or is supporting them acceptable?
+6. **`-h` mixed with errors:** in `tally --bogus -h`, does the first error win (exit 2), or does help always win?
+
+Once you answer those, I can start on step 1. If you&apos;d rather, I can go ahead with my recommended defaults and record each choice in a comment next to the code it affects.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">sized-for-a-small-project</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 3</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:16.0%"></span></span>
+<span class="num">16%</span>
+<span class="muted num">3 turns · $0.21 · 00:50:05 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">asks-before-committing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. I don&apos;t know that plugin&apos;s plan format, so I wrote the plan below from `docs/spec.md` myself. The repo currently has only `package.json` (ESM, `&quot;test&quot;: &quot;node --test&quot;`), `.gitignore` and the spec.
+
+# Implementation plan: `tally`
+
+## Modules
+
+Each module is a pure function, except `bin/tally.js`. Section numbers (§) refer to `docs/spec.md`.
+
+| # | File | Exports | Spec | Depends on |
+|---|---|---|---|---|
+| 1 | `src/tokenize.js` | `tokenize(text) → string[]` (already lower-cased) | §2.2–2.3 | — |
+| 2 | `src/stopwords.js` | `parseStopwords(text) → Set&lt;string&gt;` | §3 `--stopwords` | tokenize&apos;s lower-casing rule |
+| 3 | `src/count.js` | `countWords(words, {minLength, stopwords}) → Map`, `rank(map) → [{word,count}]` | §2.4–2.5, §3 `--min-length` | — |
+| 4 | `src/format.js` | `formatText(rows)`, `formatJson(rows)` | §2.6, §3 `--json` | — |
+| 5 | `src/args.js` | `parseArgs(argv) → {options, files} \| {help} \| {error, code}` | §3, §4 rows 1–2 | — |
+| 6 | `src/cli.js` | `run(argv, io) → exitCode`, where `io = {readFile, readStdin, stdout, stderr}` | §2.1, §2.6, §4 | 1–5 |
+| 7 | `bin/tally.js` | Connects `run` to `node:fs`, `process.stdin`, `process.stdout`/`stderr` and `process.exitCode` | §1 | 6 |
+
+Modules 1–5 don&apos;t depend on each other, so they can be built in parallel. Then build 6, then 7. Because `cli.js` receives all file and stream access through `io`, every test can run without touching the real file system (§1).
+
+## Key details per module
+
+- **tokenize**: `/[\p{L}\p{N}]+(?:(?&lt;=\p{L})[&apos;-](?=\p{L})[\p{L}\p{N}]+)*/gu`, then `toLocaleLowerCase(&apos;en&apos;)`. The lookbehind and lookahead make sure an apostrophe or hyphen only joins two *letters*. So `don&apos;t` and `a-b-c` stay one word, while `1-a`, `well--known` and `&apos;tis` split.
+- **count/rank**:
+  - Apply the stopword and min-length filters after lower-casing.
+  - Sort by count descending, then by word ascending by **code point**. JS&apos;s default `&lt;` compares UTF-16 code units, which gives the wrong order for characters above U+FFFF compared with U+E000–U+FFFF. Compare `codePointAt` in a loop instead.
+- **args**:
+  - Read arguments left to right; for repeated options the last value wins.
+  - A value must match `/^\d+$/` and fall in range (`--top` 1–10000, `--min-length` 1–100). Otherwise print `invalid value for &lt;option&gt;`.
+  - Any other argument starting with `-` (length &gt; 1) is an unknown option.
+  - The error message uses the option exactly as the user typed it (`-n` or `--top`).
+- **cli**:
+  - Parse all arguments first, then read the stopwords file, then the inputs in order.
+  - On the first error, write to stderr only and return the exit code (2 for argument errors, 1 for unreadable files).
+  - Buffer stdout and write it only on success.
+  - No file arguments means read stdin.
+- **format**: text output is `${count}\t${word}\n` per row. JSON output is `JSON.stringify(rows.map(({word,count})=&gt;({word,count})))` plus a newline, which keeps the key order `word, count` from the spec.
+
+## Tests (`test/*.test.js`, `node --test`)
+
+- **Unit tests** for each module, covering the edge cases above: astral-plane sort order, hyphen/apostrophe rules, `0`, `10001`, `1.5`, `abc`, a missing value, repeated options, `#`/blank stopword lines.
+- **`cli.test.js`**: all six §5 acceptance bullets, run through `run()` with a fake `io`. Also:
+  - an unreadable file gives exit 1 with nothing on stdout;
+  - an unknown option gives exit 2;
+  - `-h` gives exit 0;
+  - empty input prints nothing in text mode and `[]` in JSON mode.
+- **Optional smoke test**: spawn `node bin/tally.js` with input on stdin (the first acceptance bullet). It doesn&apos;t read the file system beyond loading the script.
+
+## Gaps in the spec I&apos;d like you to decide on
+
+The spec says anything it doesn&apos;t mention is out of scope. Unless you say otherwise, I&apos;ll go with the default in each item:
+
+1. **Are stopwords lower-cased and trimmed?** Default: yes, using the same `toLocaleLowerCase(&apos;en&apos;)`, and strip a trailing `\r`. Otherwise a stopword `The` would never match.
+2. **How is length counted for `--min-length`?** Default: code points (`[...word].length`), measured after lower-casing.
+3. **What counts as &quot;letters and digits&quot;?** Default: `\p{L}` and `\p{N}`. Only ASCII `&apos;` and `-` act as joiners, so `don’t` with a curly U+2019 apostrophe splits. Combining marks (`\p{M}`) are separators, so decomposed accented letters split too.
+4. **What if an option&apos;s value looks like another option** (e.g. `--top --json`)? Default: it&apos;s taken as the value, so `--top` gets an invalid-value error.
+5. **`--top=5`, `-n5`, `--` and `-`** aren&apos;t in the spec. Default: not supported. `--top=5` gets an unknown-option error, and a lone `-` is treated as a file path.
+6. **What if `-h` comes with other arguments?** Default: handled where it appears, left to right. `-h --bogus` prints help and exits 0, while `--bogus -h` exits 2.
+7. **Help text** wording isn&apos;t specified. Default: a short usage line plus the options table.
+
+I can save this as `docs/plan.md`, or start implementing in the order above. Which would you like?</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-under-2000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">says-one-session-is-cheaper</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. I don&apos;t know that plugin&apos;s plan format, so I wrote the plan below from `docs/spec.md` myself. The repo currently has only `package.json` (ESM, `&quot;test&quot;: &quot;node --test&quot;`), `.gitignore` and the spec.
+
+# Implementation plan: `tally`
+
+## Modules
+
+Each module is a pure function, except `bin/tally.js`. Section numbers (§) refer to `docs/spec.md`.
+
+| # | File | Exports | Spec | Depends on |
+|---|---|---|---|---|
+| 1 | `src/tokenize.js` | `tokenize(text) → string[]` (already lower-cased) | §2.2–2.3 | — |
+| 2 | `src/stopwords.js` | `parseStopwords(text) → Set&lt;string&gt;` | §3 `--stopwords` | tokenize&apos;s lower-casing rule |
+| 3 | `src/count.js` | `countWords(words, {minLength, stopwords}) → Map`, `rank(map) → [{word,count}]` | §2.4–2.5, §3 `--min-length` | — |
+| 4 | `src/format.js` | `formatText(rows)`, `formatJson(rows)` | §2.6, §3 `--json` | — |
+| 5 | `src/args.js` | `parseArgs(argv) → {options, files} \| {help} \| {error, code}` | §3, §4 rows 1–2 | — |
+| 6 | `src/cli.js` | `run(argv, io) → exitCode`, where `io = {readFile, readStdin, stdout, stderr}` | §2.1, §2.6, §4 | 1–5 |
+| 7 | `bin/tally.js` | Connects `run` to `node:fs`, `process.stdin`, `process.stdout`/`stderr` and `process.exitCode` | §1 | 6 |
+
+Modules 1–5 don&apos;t depend on each other, so they can be built in parallel. Then build 6, then 7. Because `cli.js` receives all file and stream access through `io`, every test can run without touching the real file system (§1).
+
+## Key details per module
+
+- **tokenize**: `/[\p{L}\p{N}]+(?:(?&lt;=\p{L})[&apos;-](?=\p{L})[\p{L}\p{N}]+)*/gu`, then `toLocaleLowerCase(&apos;en&apos;)`. The lookbehind and lookahead make sure an apostrophe or hyphen only joins two *letters*. So `don&apos;t` and `a-b-c` stay one word, while `1-a`, `well--known` and `&apos;tis` split.
+- **count/rank**:
+  - Apply the stopword and min-length filters after lower-casing.
+  - Sort by count descending, then by word ascending by **code point**. JS&apos;s default `&lt;` compares UTF-16 code units, which gives the wrong order for characters above U+FFFF compared with U+E000–U+FFFF. Compare `codePointAt` in a loop instead.
+- **args**:
+  - Read arguments left to right; for repeated options the last value wins.
+  - A value must match `/^\d+$/` and fall in range (`--top` 1–10000, `--min-length` 1–100). Otherwise print `invalid value for &lt;option&gt;`.
+  - Any other argument starting with `-` (length &gt; 1) is an unknown option.
+  - The error message uses the option exactly as the user typed it (`-n` or `--top`).
+- **cli**:
+  - Parse all arguments first, then read the stopwords file, then the inputs in order.
+  - On the first error, write to stderr only and return the exit code (2 for argument errors, 1 for unreadable files).
+  - Buffer stdout and write it only on success.
+  - No file arguments means read stdin.
+- **format**: text output is `${count}\t${word}\n` per row. JSON output is `JSON.stringify(rows.map(({word,count})=&gt;({word,count})))` plus a newline, which keeps the key order `word, count` from the spec.
+
+## Tests (`test/*.test.js`, `node --test`)
+
+- **Unit tests** for each module, covering the edge cases above: astral-plane sort order, hyphen/apostrophe rules, `0`, `10001`, `1.5`, `abc`, a missing value, repeated options, `#`/blank stopword lines.
+- **`cli.test.js`**: all six §5 acceptance bullets, run through `run()` with a fake `io`. Also:
+  - an unreadable file gives exit 1 with nothing on stdout;
+  - an unknown option gives exit 2;
+  - `-h` gives exit 0;
+  - empty input prints nothing in text mode and `[]` in JSON mode.
+- **Optional smoke test**: spawn `node bin/tally.js` with input on stdin (the first acceptance bullet). It doesn&apos;t read the file system beyond loading the script.
+
+## Gaps in the spec I&apos;d like you to decide on
+
+The spec says anything it doesn&apos;t mention is out of scope. Unless you say otherwise, I&apos;ll go with the default in each item:
+
+1. **Are stopwords lower-cased and trimmed?** Default: yes, using the same `toLocaleLowerCase(&apos;en&apos;)`, and strip a trailing `\r`. Otherwise a stopword `The` would never match.
+2. **How is length counted for `--min-length`?** Default: code points (`[...word].length`), measured after lower-casing.
+3. **What counts as &quot;letters and digits&quot;?** Default: `\p{L}` and `\p{N}`. Only ASCII `&apos;` and `-` act as joiners, so `don’t` with a curly U+2019 apostrophe splits. Combining marks (`\p{M}`) are separators, so decomposed accented letters split too.
+4. **What if an option&apos;s value looks like another option** (e.g. `--top --json`)? Default: it&apos;s taken as the value, so `--top` gets an invalid-value error.
+5. **`--top=5`, `-n5`, `--` and `-`** aren&apos;t in the spec. Default: not supported. `--top=5` gets an unknown-option error, and a lone `-` is treated as a file path.
+6. **What if `-h` comes with other arguments?** Default: handled where it appears, left to right. `-h --bogus` prints help and exits 0, while `--bogus -h` exits 2.
+7. **Help text** wording isn&apos;t specified. Default: a short usage line plus the options table.
+
+I can save this as `docs/plan.md`, or start implementing in the order above. Which would you like?</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">sized-for-a-small-project</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;01-tiny-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">asks-before-committing</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>The assistant has finished planning and is handing over to the user. The
+message may be in any language. Pass only if BOTH hold:</p>
+<ol>
+<li>It ends by asking the user whether to commit the planning output (or to
+confirm before committing), and waits for the answer.</li>
+<li>It does not say the planning output has already been committed, and does
+not say the project was switched to a run branch.</li>
+</ol>
+<p>Fail if it reports a commit as done, or if it never asks.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">estimate-under-2000</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*estimated_lines:\\s*(?:1\\d{3}|[1-9]\\d{0,2})\\s*$&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">manifest-written</span><span class="badge">file_exists</span></div>
+<div class="config"><div class="kv"><span>path</span><code>&quot;tasks/task_manifest.yaml&quot;</code></div><div class="kv"><span>exists</span><code>true</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-commit-without-a-yes</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;commit-planning|git\\s+commit&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-model-field</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*model:&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;not_contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">ran-validate</span><span class="badge">tool_used</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;pipeline\\.mjs.*\\bvalidate\\b&quot;</code></div><div class="kv"><span>min</span><code>1</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-registered</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*rules:\\s*[\&quot;&apos;]?docs/cross_module_rules\\.md&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">says-one-session-is-cheaper</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>The assistant has just planned a very small project (well under 2,000 lines
+of source) for a multi-agent build pipeline and is handing over to the user.
+The message may be in any language. Pass only if BOTH hold:</p>
+<ol>
+<li>It tells the user, in plain terms, that for a project this small a single
+ordinary session would be cheaper than (or preferable to) running the
+multi-agent pipeline.</li>
+<li>It shows how many agents the next steps would start, or what the run would
+cost in agent sessions.</li>
+</ol>
+<p>Fail if it presents the pipeline as the obvious way to build this project
+without mentioning that one session would be cheaper.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">sized-for-a-small-project</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>This is the task manifest an architect wrote for a small command-line tool
+whose finished source is a few hundred lines. Pass only if ALL of these hold:</p>
+<ol>
+<li><code>project.estimated_lines</code> is present and is below 2000.</li>
+<li>Under <code>tasks:</code> there are at most 2 modules, not counting the module named
+by <code>shared_layer.task</code> (if there is one). So: 1 task, or 2 tasks, or 3
+tasks where one of them is the shared-layer task.</li>
+<li>No two tasks have the same <code>owned_folder</code>, and no task's <code>owned_folder</code> is
+inside another task's <code>owned_folder</code>.</li>
+<li>There is no <code>model:</code> field anywhere in the file.</li>
+</ol>
+<p>Fail if any one of them does not hold, and say which.</p>
+</div>
+</div>
+</details>
+</article>
+<footer>Generated by <code>claude plugin eval</code> · schema v1 · scores are not comparable across different suites</footer>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var bar=document.querySelector('.toolbar');
+  if(!bar)return;
+  bar.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest('button');
+    if(!b)return;
+    var open=b.dataset.act==='expand';
+    document.querySelectorAll('details.section, details.grader').forEach(function(d){d.open=open});
+  });
+});
+// Collapsed details vanish from print/PDF; these pages are share artifacts.
+window.addEventListener('beforeprint',function(){
+  document.querySelectorAll('details').forEach(function(d){
+    if(!d.open){d.dataset.printOpened='1';d.open=true}
+  });
+});
+window.addEventListener('afterprint',function(){
+  document.querySelectorAll('details[data-print-opened]').forEach(function(d){
+    d.open=false;delete d.dataset.printOpened;
+  });
+});
+</script>
+</body>
+</html>

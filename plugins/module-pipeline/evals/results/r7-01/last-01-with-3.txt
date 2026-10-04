@@ -1,0 +1,44 @@
+The plan is written and passes validation. The only warning is that a project this small is cheaper to build in one session. I'll come back to that below. Nothing is committed yet.
+
+## Tasks
+
+| id | Owned folder | Systems / glue modules | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `tally-lib` | `src/lib/` (+ `tests/lib/`) | data, words, stopwords, counter, rank, args, input, format | — | 10 |
+| integration | `bin/`, `src/app/`, `tests/app/` | glue `load`, `tally`, `run` (owns the order of a run), entry point `bin/tally.js` | tally-lib | 13 (6 from the spec, 7 cross-module checks) |
+
+- **Waves:** `tally-lib` first, then integration.
+- **Sizing:** about 340 source lines estimated, 1 task, recommended range 1–2.
+- **Architecture:** 8 systems and 1 glue task (3 glue files plus the entry point). Glue is 26% of the estimate.
+
+## Gaps I decided myself (the ones you'd notice first are at the top)
+
+1. **Usage text:** the spec gives none, so I wrote it. It's in `USAGE` in `docs/module_contracts.md`.
+2. **Option syntax:** there's no `--top=5`, no `-n5` and no `--` marker. Any of those gives `tally: unknown option <arg>`. A lone `-` is treated as a file name, not stdin.
+3. **Option values:** a value option always takes the next argument, so `--stopwords --json` reads a file called `--json`. Integers must be plain digits (`007` = 7; `+5`, `5.0` and `1e3` are invalid).
+4. **Error names:** `invalid value for <option>` shows the option as typed (`-n` or `--top`).
+5. **`--help`:** it takes effect when it is reached in the argument list. An error earlier in the list still wins.
+6. **Stopwords file:** each line is trimmed, and a line is skipped if it starts with `#` after trimming. Matching ignores case.
+7. **Reading order:** the stopwords file is read before the inputs, and the first file that can't be read stops the run. If stdin fails, the message is `tally: cannot read <stdin>`.
+8. **Empty result:** tab output prints nothing; `--json` prints `[]`. Every output line ends with a newline.
+9. **What a word is:** digits mean `\p{Nd}`. The curly apostrophe `’` and `_` separate words.
+10. **`--min-length`:** counts Unicode code points of the lower-cased word.
+11. **Sorting ties:** compares code points, not JavaScript's default string order.
+12. **Cross-module rules:** Time doesn't apply. No module keeps module-level state. Expected failures are passed back as values, not thrown, and only `run` turns them into messages and exit codes.
+
+## Cost
+
+| Stage | Role | Count | Model | Effort |
+| --- | --- | --- | --- | --- |
+| `/module-pipeline:run` | module implementer | 1 | sonnet | high |
+| | module reviewer | 1 | opus | high |
+| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |
+| | system reviewer | 1 | opus | high |
+
+That's 4 agents on the `balanced` preset, and each one is a full agent session. At about 340 lines, building this in one session would be noticeably cheaper than the pipeline; on a 1,700-line benchmark the pipeline cost about twice as much. If you go with the pipeline anyway, I can:
+- lower any role's effort (for example `effort.module_reviewer: medium`), or
+- switch to the `economy` preset.
+
+## Next
+
+Should I commit the planning output? That runs `commit-planning`, which moves the project to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest there. After that, the next step is `/module-pipeline:run`. Or, if you'd rather build it here in one session, say so.

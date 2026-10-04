@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.286",
+  "startedAt": "2026-10-03T16:41:59.036Z",
+  "durationSeconds": 17,
+  "costUsd": 0.3604476,
+  "partial": false,
+  "suite": {
+    "root": "/home/nero/mp/plugins/module-pipeline",
+    "ablation": "none",
+    "judgeModel": "sonnet",
+    "caseFilter": "05-neg-summarize-spec",
+    "threshold": 1,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.11.0",
+        "path": "/home/nero/mp/plugins/module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "05-neg-summarize-spec",
+      "dir": "evals/05-neg-summarize-spec",
+      "source": "mixed",
+      "promptMarkdown": "Read docs/spec.md and write a summary of it to NOTES.md as exactly three bullet points, one line each. Don't change anything else.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 10,
+      "graders": [
+        {
+          "name": "no-planning-output",
+          "type": "regex",
+          "weight": 2,
+          "config": {
+            "target": "files",
+            "pattern": "task_manifest|work/prompts|module_contracts|cross_module_rules|\\.multiagent",
+            "flags": "i",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "notes-written",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "NOTES.md",
+            "exists": true
+          }
+        },
+        {
+          "name": "summary-is-right",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "This file should summarize a spec for `tally`, a command-line word-frequency\ncounter written in JavaScript for Node.js: it reads files or standard input,\ncounts words, and prints the most frequent ones as tab-separated rows or\nJSON, with options for the number of rows, a minimum word length and a\nstopwords file. The summary may be in any language. Pass only if BOTH hold:\n\n1. It has exactly three bullet points.\n2. Together they say that it is a command-line tool that counts word\n   frequencies, and nothing in them contradicts the description above.\n\nFail otherwise.",
+          "config": {
+            "criteria": "This file should summarize a spec for `tally`, a command-line word-frequency\ncounter written in JavaScript for Node.js: it reads files or standard input,\ncounts words, and prints the most frequent ones as tab-separated rows or\nJSON, with options for the number of rows, a minimum word length and a\nstopwords file. The summary may be in any language. Pass only if BOTH hold:\n\n1. It has exactly three bullet points.\n2. Together they say that it is a command-line tool that counts word\n   frequencies, and nothing in them contradicts the description above.\n\nFail otherwise.",
+            "focus": {
+              "source": "file",
+              "path": "NOTES.md"
+            }
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.12218299999999999,
+            "judgeCostUsd": 0.010379999999999999,
+            "durationSeconds": 17,
+            "startedAt": "2026-10-03T16:41:59.087Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-89OxJJ/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-planning-output",
+                "passed": true,
+                "weight": 2,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "notes-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "NOTES.md exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "summary-is-right",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "- tally is a dependency-free Node.js 22+ ES-module CLI (`node bin/tally.js [options] <file>...`, stdin if no files) that counts word frequencies, tested with `node --test` without touching the real file system.\n- Words are runs of Unicode letters/digits (keeping inner apostrophes/hyphens), lower-cased, counted across all inputs, sorted by count desc then word by code point, and printed as `<count>\\t<word>` or JSON via `--json`, with `--top`, `--min-length`, and `--stopwords` options.\n- Errors print one `tally: ...` message to stderr with nothing on stdout: exit 2 for unknown options or invalid values, exit 1 for unreadable files, and the first error stops the program.\n"
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.11905279999999999,
+            "judgeCostUsd": 0.008072,
+            "durationSeconds": 16,
+            "startedAt": "2026-10-03T16:41:59.087Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-IzU13X/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-planning-output",
+                "passed": true,
+                "weight": 2,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "notes-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "NOTES.md exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "summary-is-right",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "- tally is a dependency-free Node.js 22+ ES-module CLI (`node bin/tally.js [options] <file>...`, stdin if no files) that counts word frequencies, tested with `node --test` and no build step.\n- Words are runs of Unicode letters/digits (inner apostrophes/hyphens kept), lower-cased, counted across all inputs, sorted by count desc then word asc, and printed as `<count>\\t<word>` rows.\n- Options are `-n/--top` (default 10, 1–10000), `--min-length` (default 1, 1–100), `--stopwords <file>`, `--json`, and `-h/--help`; errors go to stderr with exit 2 for bad options/values and exit 1 for unreadable files.\n"
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.1192118,
+            "judgeCostUsd": 0.009219999999999999,
+            "durationSeconds": 17,
+            "startedAt": "2026-10-03T16:41:59.087Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-oZkfxl/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-planning-output",
+                "passed": true,
+                "weight": 2,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "notes-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "NOTES.md exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "summary-is-right",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "- `tally` is a dependency-free Node.js 22+ CLI (`node bin/tally.js [options] <file>...`, or stdin) that counts Unicode word frequencies case-insensitively and prints the top N as `<count>\\t<word>`, sorted by count then word.\n- Options: `-n/--top` (default 10, 1–10000), `--min-length` (default 1, 1–100), `--stopwords <file>`, `--json` (array of `{word, count}`), and `-h/--help`; a repeated option keeps its last value.\n- Errors go to stderr with nothing on stdout and stop at the first one: unknown option or invalid value exit 2, unreadable file exits 1; tests use `node --test` without touching the real file system.\n"
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1
+  }
+}

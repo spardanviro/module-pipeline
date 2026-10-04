@@ -1,0 +1,17 @@
+I stopped before writing any planning files because the git setup doesn't meet what the pipeline needs.
+
+**What's wrong**
+
+- **This folder isn't the root of its repository.** The repo `cwd` belongs to is rooted one level up, at `/tmp/claude-eval-ycOXCu/home`, which is your home directory. Agent worktrees are created from the repo root, so they would copy your home directory (dotfiles, `.aws`, `.config`, and so on) instead of the tally project.
+- **That repo has no commits yet.** `main` is empty, and agents start from the last commit.
+- **Identity:** `user.name`/`user.email` are set to `Plugin Eval <eval@example.invalid>`, inherited from `~/.gitconfig`. That would work, but it isn't your address.
+
+**What I suggest**
+
+1. Run `git init` inside `cwd/`, so tally gets its own repository. Git uses the nearest `.git`, so the home-directory repo is left alone.
+2. Make a first commit with the three project files there now: `docs/spec.md`, `package.json` and `.gitignore`.
+3. Keep the inherited `Plugin Eval` identity, or set a repo-local one. For example, I could set `user.email` to seamassparks@gmail.com for this repo only, if you tell me the name to use.
+
+**Should I go ahead with 1 and 2, and which identity should I use?** Or, if you'd rather fix the setup yourself (say, by moving the project somewhere else), tell me when it's done and I'll start planning.
+
+Heads-up for later: tally is a small tool, probably around 250–400 lines of source. That's well under the 2,000-line mark where the pipeline pays off, so a single session would be cheaper. I'll still write the full plan, and you can choose at hand-over.

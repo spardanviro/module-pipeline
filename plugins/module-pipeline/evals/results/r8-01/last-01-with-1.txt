@@ -1,0 +1,53 @@
+I've written the plan for run `run-001`. The manifest validates with no errors and one warning: at this size, one session would be cheaper than the pipeline. The scaffold's test suite runs (24 placeholder tests, nothing failing). Nothing is committed yet.
+
+## Tasks
+
+| Task | Owned folder | Systems / glue modules | Depends on | Acceptance checks |
+| --- | --- | --- | --- | --- |
+| shared | `src/shared/` (+ `tests/support/`) | data (`settings.js`, `texts.js`), errors | — | 8 |
+| core | `src/core/` | wordfreq | shared | 8 |
+| cli | `src/cli/` | args, sources, format | shared | 11 |
+| integration | `src/app/`, `bin/`, `tests/app/` | glue: run, node-io, entry | core, cli | 11 |
+
+- **Waves:** 1) `shared`, 2) `core` and `cli` in parallel, then integration.
+- **Sizing:** about 360 estimated source lines in 2 tasks plus the shared layer. That's inside the recommended 1–2.
+- **Architecture:** 4 systems plus the shared layer, and 3 glue files. The validator counts the integration stage as one glue module and puts glue at 19% of the estimate.
+
+**One session would be cheaper.** For a project of about 360 lines, the pipeline costs roughly twice what one session would, based on a 1,700-line benchmark. Building `docs/spec.md` directly in one session is the economical choice. The plan works either way.
+
+## Gaps I decided (please object to any of these)
+**Visible to users:**
+1. **Help text:** I wrote the exact `--help` wording (it's in `docs/module_contracts.md`). Its numbers are taken from the options table rather than typed again.
+2. **Option name in errors:** it's shown as typed, so `-n 0` gives `tally: invalid value for -n`.
+3. **Empty result:** plain output prints nothing; `--json` prints `[]`.
+4. **Option forms:** `--top=5` and `-n5` are unknown options, and so is a lone `-`.
+5. **Option values:** the next argument is always taken as the value, even if it starts with `-`. A missing or empty value is an "invalid value".
+6. **Numbers:** only plain digits are accepted (leading zeros are fine). `+5`, `5.0` and `1e3` are invalid.
+7. **Error order:** arguments are checked left to right and the first error wins. `-h` stops checking, so `--bogus -h` fails but `-h --bogus` prints help. If a value is invalid, a later valid repeat doesn't save it.
+8. **Read order:** the stopwords file is read before the input files, and files are read in command-line order. An unreadable stopwords file gives `tally: cannot read <path>` with exit 1.
+9. **What counts as a word:** "digits" means decimal digits. Only the ASCII `'` and `-` join two letters, so the curly `’` splits words. Text is not Unicode-normalized.
+10. **Word length for `--min-length`:** counted in Unicode characters (code points), after lower-casing.
+11. **Sort order for equal counts:** by true code point order, not JavaScript's default string order. These differ for some characters (`ｚ` sorts before `𝐀`).
+12. **Stopword lines:** each line is trimmed (which also handles Windows line endings), comment lines are detected after trimming, and the words are lower-cased the same way as the input.
+13. **Standard input failure:** not covered by the spec, so it crashes as an internal error.
+
+**Rules the modules share (`docs/cross_module_rules.md`):**
+- **Time:** doesn't apply; nothing uses the clock.
+- **State:** nothing lasts beyond one run, and the data tables are frozen.
+- **Errors:** every module throws one shared error type, and only the glue turns it into stderr text and an exit code.
+- **Output:** written once at the end, so stdout stays empty whenever there's an error.
+
+## Cost
+| Command | Role | Count | Model | Effort |
+| --- | --- | --- | --- | --- |
+| `/module-pipeline:run` | module implementer | 3 | sonnet | high |
+| | module reviewer | 3 | opus | high |
+| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |
+| | system reviewer | 1 | opus | high |
+
+That's 8 agents on the `balanced` preset, and each implementer and reviewer is a full agent session. I can make it cheaper:
+- lower one role, for example `effort.module_reviewer: medium`;
+- switch to `effort.preset: economy`;
+- give a single task its own `effort`; `core` and `cli` are simple enough for `medium`.
+
+Should I commit the planning output? That would run `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest. The odd entries `git status` shows (`.bashrc`, `.mcp.json`, …) are created by the sandbox and are skipped automatically. After the commit, the next step is `/module-pipeline:run`.

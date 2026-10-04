@@ -1,0 +1,41 @@
+I've written the full plan, and validation passes. Its only warning is the one I expected: at about 350 lines, this project is cheaper to build in one ordinary session than through the pipeline. The pipeline cost about twice as much as a single session on a 1,700-line benchmark. If you'd rather do that, the docs I've written still work as the brief. Nothing is committed yet.
+
+## Tasks
+
+| id | Owned folder | Systems / glue modules | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `lib` | `src/lib/` (tests in `tests/lib/`) | data, shared, args, words, stopwords, sources, report | — | 11 |
+| integration | `bin/`, `src/app/`, `tests/app/` | glue: `run.js` (sets the order of a run), `fail.js` (turns an error into a stderr line and exit code), `bin/tally.js` (connects to the real process) | `lib` | 15 |
+
+- **Order of work:** `lib` runs on its own, then the integration step.
+- **Size:** about 350 lines (280 in `lib`, 70 for integration), one task, which is inside the recommended 1–2.
+- **Code split:** 7 systems, and the integration step holds the glue. The validator counts the glue as one module and puts it at 20% of the estimate.
+- **Shared layer:** with only one task, there's no separate shared-layer task. The data layer and shared helpers live in `src/lib/data/` and `src/lib/shared/`, and `docs/cross_module_rules.md` is the rules file.
+
+## Gaps the spec left open, which I decided (most visible first)
+1. **Help text:** I wrote the exact wording, and it's generated from the option table (exact text is in `docs/module_contracts.md`).
+2. **Output endings:** text rows each end with `\n`, and the JSON output ends with one newline. With no words, text output prints nothing and JSON prints `[]`.
+3. **Option name in errors:** the message names the option as the user typed it (`-n` or `--top`).
+4. **Values and paths:** an option's value is always the next argument. `--top=5`, `-` and `--` are unknown options. Options and file paths can be mixed in any order.
+5. **Number values:** only the digits 0–9 count, and leading zeros are allowed. `+5`, `5.0` and `1e3` are invalid.
+6. **Repeated options:** every value is checked when it's read, so `--top 0 --top 5` fails even though the last value is valid. The first error found, reading left to right, is the one reported.
+7. **Help stops parsing:** `-h` stops parsing where it appears, so `-h --bogus` prints help and `--bogus -h` reports an error.
+8. **Stopwords file lines:** lines are trimmed (which removes `\r` and a byte-order mark) before the blank-line and `#` checks. They're lower-cased the same way as counted words, so a stopword `A` removes `a`.
+9. **Read order:** the stopwords file is read before the input files. Input files are read one at a time, in order. A missing stopwords file gives `tally: cannot read <path>` and exit code 1.
+10. **Failed stdin read:** the message is `tally: cannot read -`.
+11. **What counts as a word:**
+    - Digits are Unicode decimal digits.
+    - Combining accent marks separate words.
+    - Only the plain ASCII `'` and `-` join word parts, and only between two letters, so `rock'n'roll` stays one word.
+12. **Length and sort order:** word length for `--min-length` counts Unicode characters of the lower-cased word, not UTF-16 units. Ties sort by real Unicode order (code points), not JavaScript's default string comparison.
+13. **Exiting:** `bin/tally.js` sets the exit code and never calls `process.exit`. The output is written in one go, only after everything else has succeeded.
+14. **Time:** marked not applicable, since nothing in tally depends on time.
+
+## Cost
+- `/module-pipeline:run` starts 1 implementer (sonnet, high) and 1 reviewer (opus, high).
+- `/module-pipeline:integrate` starts 1 integrator (sonnet, high) and 1 system reviewer (opus, high).
+- That's 4 agents in total on the `balanced` preset, and each one is a full agent session.
+
+For this size, `effort.preset: economy` (medium effort for every role) would be reasonable. I can also lower a single role, for example `effort.module_reviewer: medium`.
+
+**Should I commit the planning output?** If you agree, I'll run `commit-planning`. It switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest. The sandbox's placeholder entries in `git status` (`.bashrc`, `.mcp.json`, …) are skipped automatically. After that, the next step is `/module-pipeline:run`.

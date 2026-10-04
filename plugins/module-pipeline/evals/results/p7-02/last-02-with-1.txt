@@ -1,0 +1,68 @@
+The plan is written and validates with no errors. One warning remains, and you need to decide on it: **the project is small enough that a single session would be cheaper than the pipeline.** I estimate about 1,720 source lines. On a benchmark of about the same size, the pipeline cost roughly twice what one session did. The full plan is ready either way.
+
+## Tasks
+
+| id | Owned folder | Systems / glue modules | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `shared` | `src/shared/` (+ `tests/support/`) | data (gameplay, ids, presentation data), core (clock, rng, math, spatial hash, formatting) | — | 9 |
+| `sim` | `src/sim/` | player, enemies, spawner, weapons, gems, progression, passives, levelup, flow | shared | 11 |
+| `view` | `src/view/` | viewport, world-renderer, hud, screens, input | shared | 8 |
+| integration | `src/game/`, `src/testing/`, `src/main.js`, `index.html`, `scripts/`, `package.json` | world, session, sim_step (the only place that advances time), combat, loadout, levelup, snapshot, debug, frame, harness, browser main, static server | all | 19 |
+
+- **Waves:** `shared` first, then `sim` and `view` in parallel, then integration.
+- **Sizing:** 1,720 estimated lines in 2 tasks, against a recommended range of 1–2. The shared layer adds about 450 lines and isn't counted.
+- **Architecture:** 16 systems and 1 glue stage (integration, with 9 glue files plus the entry points). Glue is 23% of the estimate.
+- **Why no separate glue task:** a third task would put the count outside the recommended range for this size. So the integration agent writes all the glue, which makes its job larger than usual.
+
+## Gaps I decided (please check, most visible first)
+
+1. **Whip timing:** the first swing comes one cooldown after the game starts, at 1.2 s, not at 0 s. Every new weapon also waits one full cooldown before its first attack.
+2. **Slash placement:** a whip slash stays where it was swung (it doesn't follow the player). Enemies that walk into it during its 0.15 s still get hit, once each.
+3. **Aura timing:** the aura hits each enemy on its own timer, and an enemy is hit as soon as it touches the area. The timer is scaled by the cooldown multiplier.
+4. **Orbiting embers:** an upgrade rebuilds them starting at angle 0.
+5. **Contact damage:** only the first overlapping enemy, in spawn order, hurts the player in a given step.
+6. **Knockback direction:** whip and aura push away from the player, projectiles away from the projectile, embers away from the ember.
+7. **Starting a game:** pressing confirm on the title starts the world that was built for it. Anything set up with debug methods on the title screen is kept. A brand-new world is only built when restarting after game over or victory.
+8. **No time on a state change:** a step whose key press changes the state doesn't advance time. So confirm followed by one step leaves you playing at time 0.
+9. **`addXp` and `setPlayer({hp:0})`:** the resulting level-up or game over is decided at the end of the next simulated step.
+10. **Spawn timing:**
+    - The next batch uses the interval of the phase the current batch fell in.
+    - After `setTime`, the next batch comes one interval later.
+    - An elite time exactly equal to the new time still spawns; earlier ones don't.
+    - `setTime` rounds to whole steps.
+11. **Turning spawning back on:** batches that came due while spawning was off are skipped, not made up.
+12. **Seeds:** each new game re-seeds. The test harness uses its fixed seed every time; the browser uses `Date.now()`.
+13. **Exact numbers:** percent bonuses are applied as whole percentages, so results are exact. A zombie spawned at 3:20 has exactly 19.5 hp, and zeal 5 gives a cooldown multiplier of exactly 0.6.
+14. **Overlap:** circles that only touch don't count as a hit. Wand range and gem pickup range include the boundary.
+15. **Texts the spec didn't give:**
+    - title-screen instructions
+    - item descriptions (e.g. 提高移动速度)
+    - stat labels (存活时间 / 等级 / 击杀数)
+    - heal card (恢复生命, described as 恢复 30 点生命)
+16. **Colors and overlays the spec didn't give:**
+    - hp bar `#444444` / `#e03c3c`
+    - xp bar `#4a86e8`
+    - pause overlay at 50%
+    - game over and victory shown over the frozen world with a 60% overlay
+17. **Input:**
+    - Holding a key down doesn't repeat actions.
+    - During level-up, clicking outside the cards does nothing.
+    - If the game falls more than 5 steps behind, the browser drops the extra steps.
+18. **Upgrades:** an upgrade keeps the weapon's current cooldown progress.
+19. **Errors:** invalid `press` and `debug` calls throw before changing anything. Key presses that don't apply in the current state are ignored.
+
+## Cost
+
+| Stage | Role | Count | Model | Effort |
+| --- | --- | --- | --- | --- |
+| `/module-pipeline:run` | module implementer | 3 | sonnet | high |
+| | module reviewer | 3 | opus | high |
+| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |
+| | system reviewer | 1 | opus | high |
+
+That's 8 agents on the `balanced` preset, and each implementer and reviewer is a full agent session. I can lower costs by changing a role's effort (for example `effort.module_reviewer: medium`), switching to the `economy` preset, or giving a single task its own effort.
+
+## Next
+
+- **Pipeline:** should I commit the planning output? That runs `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest. The next step after that is `/module-pipeline:run`.
+- **Single session instead:** I can build the game directly from this plan.

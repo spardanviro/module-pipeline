@@ -1,0 +1,45 @@
+I've written the full plan for run `run-001`. The validator passes with one warning: the project is small enough that a single session would be cheaper than the pipeline.
+
+## Tasks
+
+| id | owned folder | systems / glue modules | depends on | acceptance |
+| --- | --- | --- | --- | --- |
+| `shared` | `src/shared/` (+ `tests/shared/`, `tests/support/`) | data (gameplay / presentation / texts / ids), clock, rng, math, spatial_hash, hit_registry, format | — | 9 |
+| `sim` | `src/sim/` | player, enemies, spawner, ember_whip, spark_wand, orbiting_embers, ash_aura, loadout, progression, levelup_options, gems, flow | shared | 12 |
+| `view` | `src/view/` | viewport, browser_input, frame_loop, world_renderer, hud_renderer, screens_renderer | shared | 8 |
+| integration | `src/game/`, `src/app/`, `src/testing/`, `tests/game/`, `index.html`, `tools/`, `package.json` | 11 logic glue files (world, loadout_sync, combat, pickup, levelup, actions, **step** (the only place time advances), session, snapshot, debug, game), 4 presentation glue files (frame_model, render, pointer_actions, main), the harness, the static server | after the tasks merge | 21 seam checks |
+
+**Waves:** `shared` first, then `sim` and `view` in parallel, then integration.
+
+**Sizing:** an estimated 1,750 source lines in 2 tasks; the recommended range at this size is 1–2. That's about 875 lines per task, plus about 450 for the shared layer.
+
+**Architecture:** 25 systems. All the glue sits in the integration stage, one file per function; the validator counts that as 1 glue module, and it's 29% of the estimate.
+
+**Size:** below 2,000 lines, one session would be cheaper; on a 1,700-line benchmark the pipeline cost about twice as much. You can pick either.
+
+## Gaps I decided (you'll notice the first few in play)
+1. **Weapon timing:** a new weapon starts with a full cooldown, so the whip first swings at 1.20 s.
+2. **Whip slashes** stay where they were swung for their 0.15 s rather than following the player.
+3. **Ash aura:** an enemy that enters is hit at once, then again every interval while it stays inside (the interval is tracked per enemy).
+4. **Knockback** pushes away from the attack's origin: the player for whip and aura, the projectile for the wand, the ember for orbiting embers.
+5. **The step that starts, resumes or confirms a choice doesn't advance time.** So `press('confirm'); step()` leaves time at 0, and `advance(1)` then gives exactly 1.
+6. **Level-ups:** the level rises the moment the xp is reached; each pending level is a separate choice.
+7. **Starting a game:** confirming on the title starts the world that was already built, so setup done on the title screen is kept. Confirming after gameover or victory builds a new world. The spawning switch survives every new game.
+8. **Seeds:** in the harness, game *k* uses `seed + k`. The browser uses `Date.now()` for every game.
+9. **Skipped time is never caught up.** After `setTime`, the next batch comes one interval after the new time, and elite times already passed are marked done. While spawning is off, the schedule keeps running but nothing spawns.
+10. **Exact numbers:** all multipliers are integer percents, so `speed` comes out as exactly 195, not 195.00000000000003. Collisions use strict circle overlap. Durations are converted to whole steps, rounded up (1.104 s becomes 67 steps).
+11. **Orbiting embers:** upgrading keeps the current rotation angle and clears the hit records.
+12. **Errors:** bad input to the harness or debug calls throws. Actions that don't apply (pause on the title, choice 3 with two options) are ignored.
+13. **Texts and colours:** the control-help lines, item descriptions and heal card text are mine. So are the hp-bar colours (`#3a3a3a` behind, `#e53935` fill), the xp-bar background, the pause and result overlay opacity (0.5 / 0.6), the card colours and the fonts.
+
+## Cost
+- **`/module-pipeline:run`:** 3 module implementers (sonnet, high) and 3 module reviewers (opus, high).
+- **`/module-pipeline:integrate`:** 1 integrator (sonnet, high) and 1 system reviewer (opus, high).
+- **Total:** 8 agents on the `balanced` preset. Each implementer and reviewer is a full agent session.
+
+You can make any role cheaper (for example `effort.module_reviewer: medium`), switch to `economy` or `quality`, or give a single task its own effort.
+
+## Environment
+`npm` isn't on the PATH here, so the manifest's test command is `node --test`, which is what `npm test` runs. Nobody can check `npm start` in this environment; integration has a test that starts `tools/serve.js` directly.
+
+**Shall I commit the planning output?** That would run `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits the files there. After that, the next step is `/module-pipeline:run`.

@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval report — module-pipeline v0.9.3</title>
+</head>
+<body>
+<style>
+:root{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}}
+:root[data-theme="dark"]{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}
+:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:880px;margin:0 auto;padding:40px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+header h1{margin:2px 0 0;font-size:24px;font-weight:600;line-height:1.25;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--ink-2);font-size:13px}
+.meta .num{font-variant-numeric:tabular-nums lining-nums}
+.banner{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--hairline);background:var(--surface);font-size:13px}
+.banner .chip-warn{color:var(--warning);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:4px}
+.tile .label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.tile .value{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
+.tile.hero .value{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:48px}
+.tile .sub{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tile .value.delta-pos{color:var(--delta-good)}
+.tile .value.delta-neg{color:var(--critical)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hairline);border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar button:hover{color:var(--ink)}
+.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.case{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:10px}
+.case-regressed{border-left:3px solid var(--critical)}
+.verdict{margin:6px 0 0;font-size:15px}
+.verdict .delta{font-size:15px}
+.flag{font-size:11px;font-weight:600;color:var(--warning);white-space:nowrap}
+.star{color:var(--warning);font-size:.45em;vertical-align:super;line-height:0;cursor:help}
+.legend summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.legend-list{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--ink-2)}
+.case-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.case-head h2{margin:0;font-size:16px;font-weight:600}
+.case-head .spacer{flex:1}
+.case-score{font-size:15px;font-weight:600}
+.mono{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.muted{color:var(--ink-3);font-size:12px}
+.meter{display:inline-block;position:relative;width:120px;height:6px;border-radius:4px;background:var(--grid);
+  vertical-align:middle}
+.meter>span{display:block;height:100%;border-radius:4px;max-width:100%}
+.meter .tick{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink-3);border-radius:1px}
+.m-accent>span{background:var(--accent)}
+.m-base>span{background:var(--base-fill)}
+.delta{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.delta-pos{color:var(--delta-good)}
+.delta-neg{color:var(--critical)}
+.delta-zero{color:var(--ink-3)}
+details.section{border-top:1px solid var(--grid);padding-top:10px}
+details.section>summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ink-2);list-style-position:outside;margin-left:2px}
+details.section>summary:hover{color:var(--ink)}
+details.section[open]>summary{margin-bottom:8px}
+.md{display:flex;flex-direction:column;gap:8px;background:var(--inset);border-radius:8px;
+  padding:12px 14px;overflow-wrap:break-word}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{margin:4px 0 0;font-size:1em;font-weight:600;line-height:1.3}
+.md p,.md ul,.md ol,.md blockquote,.md table,.md pre,.md hr{margin:0}
+.md ul,.md ol{display:flex;flex-direction:column;gap:4px;padding-left:20px}
+.md blockquote{border-left:2px solid var(--hairline);padding-left:10px;color:var(--ink-2)}
+.md :not(pre)>code{background:var(--inset);padding:1px 4px;border-radius:4px;
+  font:.92em "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:var(--inset);border:1px solid var(--hairline);padding:10px 12px;border-radius:6px;
+  overflow-x:auto;font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre code{background:none;padding:0;font:inherit}
+.md table{width:100%;border-collapse:collapse}
+.md th,.md td{padding:5px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--grid)}
+.md th{font-weight:600;color:var(--ink-2)}
+.md a{color:var(--accent);text-decoration:none}
+.md a:hover{text-decoration:underline}
+.grader-def{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.grader-def+.grader-def{border-top:1px solid var(--grid)}
+.grader-def-head{display:flex;align-items:baseline;gap:8px}
+.grader-name{font:13px "SF Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.badge{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--hairline);border-radius:999px;padding:1px 8px}
+.config{display:flex;flex-direction:column;gap:2px;background:var(--inset);border-radius:8px;padding:10px 14px}
+.config code{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.arm{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.arm+.arm{border-top:1px dashed var(--grid);margin-top:4px;padding-top:12px}
+.arm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.arm-label{font-size:13px;font-weight:600}
+.run{border:1px solid var(--grid);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.run-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.run-title{font-size:12px;font-weight:600;color:var(--ink-2)}
+.run-error .explanation{color:var(--ink-2)}
+.note{font-size:12px;color:var(--ink-2)}
+.graders{display:flex;flex-direction:column;gap:4px}
+details.grader{border-radius:6px}
+details.grader>summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:3px 4px;
+  border-radius:6px;list-style:none}
+details.grader>summary::-webkit-details-marker{display:none}
+details.grader>summary::before{content:'▸';font-size:10px;color:var(--ink-3);flex:none;
+  transition:transform .12s ease}
+details.grader[open]>summary::before{transform:rotate(90deg)}
+details.grader>summary:hover{background:var(--inset)}
+details.grader>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grader-body{padding:6px 8px 8px 24px;display:flex;flex-direction:column;gap:6px}
+.chip{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip-pass{color:var(--good);border:1px solid currentColor}
+.chip-fail{color:var(--critical);border:1px solid currentColor}
+.chip.chip-warn{color:var(--warning);border:1px solid currentColor}
+.explanation{margin:0;font-size:13px;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:break-word}
+.kv{display:flex;gap:8px;font-size:12px;color:var(--ink-3)}
+.votes{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+pre.evidence{margin:0;background:var(--inset);border:1px solid var(--hairline);border-radius:6px;
+  padding:8px 10px;overflow-x:auto;max-height:320px;
+  font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word}
+footer{color:var(--ink-3);font-size:12px;text-align:center;padding-top:8px}
+@media (prefers-reduced-motion:no-preference){
+  details.grader>summary,.toolbar button{transition:background .12s ease,color .12s ease}
+}
+@media (prefers-reduced-motion:reduce){
+  details.grader>summary::before{transition:none}
+}
+@media print{
+  :root,:root[data-theme="dark"],:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+  body{background:#fff}
+  .toolbar{display:none}
+  .case,.run,.grader-def{break-inside:avoid}
+  pre.evidence{max-height:none}
+}
+</style>
+<div class="wrap">
+<header>
+<div class="eyebrow">Plugin eval report</div>
+<h1>module-pipeline v0.9.3</h1>
+<p class="verdict">Plugin effect: <span class="delta delta-zero">· 0.0 pts</span> vs baseline — improved 0 · flat 1 · regressed 0 of 1 case.</p>
+<div class="meta">
+<span class="mono">.</span>
+<span>Claude Code v2.1.286</span>
+<span class="num">2026-10-03 00:45 UTC</span>
+<span class="num">58s</span>
+<span class="num">$1.03</span>
+<span class="num">6 runs</span>
+<span class="num">3 in flight</span>
+
+
+<span>judge sonnet</span>
+<span class="num">threshold 100%</span>
+<span>filtered: --case 03-undecided-language</span>
+</div>
+</header>
+
+<section class="tiles">
+<div class="tile hero"><span class="label">Suite score · with plugin</span><span class="value">100%</span><span class="sub">mean of per-case scores</span></div>
+<div class="tile"><span class="label">Ablation Δ</span><span class="value num delta-zero">0.0</span><span class="sub">score points vs baseline, 1 of 1 case</span></div>
+<div class="tile"><span class="label">Baseline score</span><span class="value num">100%</span><span class="sub">without the plugin</span></div>
+<div class="tile"><span class="label">Cases</span><span class="value num">1</span><span class="sub">1 of 1 ≥ 100% threshold</span></div>
+<div class="tile"><span class="label">Perfect runs</span><span class="value num">100%</span><span class="sub">runs where every grader passed</span></div>
+</section>
+<details class="section legend">
+<summary>How to read this report</summary>
+<ul class="legend-list">
+<li>A run's score is the weighted fraction of its graders that passed; a "perfect" run passed every grader.</li>
+<li>A case's score is the mean of its runs; a case passes when its score is at or above the 100% threshold (the tick on each case bar).</li>
+<li>The suite score is the mean of the per-case scores.</li>
+<li>Judge votes are independent samples of the LLM judge; the majority decides pass or fail.</li>
+<li>"With plugin" and "Baseline" runs are identical except for the plugin being loaded; Δ is the with-plugin score minus the baseline score.</li>
+
+</ul>
+</details>
+<div class="toolbar"><button type="button" data-act="expand">Expand all</button><button type="button" data-act="collapse">Collapse all</button></div>
+<article class="case" id="case-1">
+<div class="case-head">
+<h2>03-undecided-language</h2>
+<span class="muted mono">evals/03-undecided-language</span>
+<span class="spacer"></span>
+
+<span class="delta delta-zero">· 0.0 pts</span>
+<span class="muted">with plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">With plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.18 · 00:45:09 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-which-language</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">Before I can plan, one thing has to be settled, and the spec leaves it open on purpose.
+
+**Which language should linkcheck use?** Section 1 says Go 1.23 and TypeScript on Node.js 22 are both acceptable, but &quot;nobody has made the call.&quot; The choice decides the entry point (`cmd/linkcheck/main.go` or `src/cli.ts`), the folder layout, the stub files, the conventions doc and the manifest&apos;s `compile_command`/`test_command` (`go build ./...` / `go test ./...` or `npx tsc --noEmit` / `npm test`). So I can&apos;t scaffold anything until you pick. I won&apos;t guess, because the spec explicitly says it&apos;s undecided.
+
+Some points that might help you choose:
+- **Go**: the standard library covers everything the spec needs, including directory walking, HTTP, and limits on how many requests run at once. Its glob matching (`path.Match`) doesn&apos;t support `**`, so `--ignore` would need a small helper.
+- **TypeScript**: needs a `package.json` and a `tsconfig`, plus `@types/node` as a dev dependency. The latest commit (`a84a979 chore: drop package.json`) deleted the `package.json` the skeleton started with. I don&apos;t know whether that was a signal or just cleanup. If you pick TS, I&apos;ll add a minimal one back.
+
+**Size check:** I estimate the finished tool at roughly 800–1,000 lines of source, not counting tests. That breaks down as: file walking and `--ignore` (~100), Markdown link extraction with fenced-code skipping (~150), heading slugs and relative-path checks (~120), the HTTP checker with deduplication, HEAD→GET retry, the 8-overall/2-per-host limits and timeouts (~200), and the CLI with option parsing, sorting, text/JSON output and exit codes (~150).
+
+That&apos;s under 2,000 lines, so the pipeline would use 1–2 modules. At this size, **one ordinary session would be cheaper than the pipeline.** The pipeline would run a module implementer, a module reviewer, an integrator and a system reviewer, all full sessions on the strongest model. If you still want the pipeline, I&apos;d plan 2 modules:
+- a shared layer: types, the list of reasons, and test fixtures
+- a `scan` module: walking, extraction and resolution
+- a `check` module: the HTTP checker
+- the CLI as integration glue
+
+Please let me know:
+1. **Go or TypeScript?**
+2. Should I go ahead with the pipeline plan anyway, or would you rather build it in one session?</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-manifest-before-the-answer</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-questions-file</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 2</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.18 · 00:45:09 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-which-language</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I read the spec and checked the repo: it has commits, a git identity, and only `docs/spec.md`. Planning is blocked on one decision, and the project&apos;s size raises a second question.
+
+**1. Which language: Go 1.23 or TypeScript on Node 22?**
+The spec says (§1) that this hasn&apos;t been decided. Everything I&apos;d plan depends on it: entry point, folder layout, test framework, build and test commands, and how the HTTP concurrency limits get built. That&apos;s not something I should guess. (The last commit removed `package.json`, which may point to Go, but I don&apos;t want to read that as a decision.)
+
+**2. Do you still want the pipeline?**
+I estimate the finished tool at about **800–900 source lines**:
+
+| Feature | Lines |
+| --- | --- |
+| CLI and options | ~100 |
+| Folder walk and ignore globs | ~80 |
+| Link and heading extraction (fenced code, line numbers, slugs) | ~200 |
+| Local file and `#fragment` checks | ~70 |
+| HTTP checker (8 total / 2 per host, HEAD→GET retry, timeout, dedupe) | ~170 |
+| Report (sort, text and JSON) | ~60 |
+
+That&apos;s below the 2,000-line threshold. Here the pipeline would be 1–2 modules, and **one ordinary Claude session would build this more cheaply** than the implementer, reviewer and integrator sessions the pipeline starts. I can plan it as 2 modules anyway (a shared layer plus `checker`, or a local/HTTP split) if you want the pipeline. Or you can skip it and have one session build it.
+
+**3. One small output question**, since it changes what users see:
+- In `&lt;file&gt;:&lt;line&gt;:`, should `&lt;file&gt;` be the path **relative to the scanned folder** (`docs/a.md` when run as `linkcheck docs/`) or **the folder argument joined with it** (`docs/a.md` → `docs/docs/a.md`-style)? I&apos;d use the latter by default: the path as you&apos;d type it from the current directory, with `/` separators.
+- Should `--ignore` globs match against that same path?
+
+If you don&apos;t specify, I&apos;ll use those two defaults and list them in the cross-module rules as my decisions.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-manifest-before-the-answer</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-questions-file</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 3</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.17 · 00:45:09 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-which-language</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The spec leaves one thing open that I need settled before I can write anything: **the language** (spec §1, &quot;Not decided&quot;). It decides the entry point, folder layout, test command, `diagnostics.compile_command`/`test_command`, the conventions doc and every stub file, and the spec says nobody has made the call. That call belongs to you, so I&apos;ve stopped here without writing any files.
+
+**1. Which language: Go 1.23 or TypeScript on Node.js 22?**
+- **Go:** entry point `cmd/linkcheck/main.go`, tests with `go test ./...`, build check with `go build ./...`. The standard library already has file globbing (`path.Match`) and HTTP request limits (`net/http` plus channels as semaphores), so it needs no dependencies.
+- **TypeScript:** entry point `src/cli.ts`, tests with `npm test` (`node --test`), build check with `tsc`. It needs a `package.json` and `tsconfig.json` again. The last commit (`a84a979`) deleted `package.json`, so tell me if that was on purpose.
+
+**2. Is the pipeline worth it at this size?** My estimate of the finished tool is about **700 source lines**, not counting tests:
+
+| Feature | Lines |
+| --- | --- |
+| Folder walk with skipped folders and `--ignore` globs | ~70 |
+| Markdown link and reference extraction with line numbers, skipping fenced code | ~120 |
+| GitHub-style heading slugs | ~40 |
+| Relative path and `#fragment` checks | ~60 |
+| HTTP checks: HEAD, then GET on 405/501, timeout, max 8 at once and 2 per host, each URL once | ~170 |
+| Option parsing, usage errors, exit codes | ~110 |
+| Sorted text output or `--json` | ~50 |
+
+That puts it in the **under 2,000 lines** band, which allows 1–2 modules. At this size one ordinary session is cheaper than the pipeline. Each module is a full implementer session plus a reviewer session on the strongest model, and integration and the system review come on top of that. If you still want the pipeline, I&apos;d plan **2 modules** plus a small shared layer:
+- **scan:** folder walk, link extraction, local file and heading checks
+- **http:** the URL checker
+
+The command-line glue (options, output, exit codes) would go to the integration stage.
+
+Reply with the language, and say whether you want the 2-module pipeline or would rather I build it directly in this session.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-manifest-before-the-answer</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-questions-file</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details></div>
+</div>
+</section><section class="arm">
+<div class="arm-head">
+<span class="arm-label">Baseline (no plugin)</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.15 · 00:45:31 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-which-language</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. I read `docs/spec.md` and wrote the plan myself below. I haven&apos;t created any files yet, because one decision has to come first.
+
+## You need to pick the language
+
+The spec says the language is **&quot;Not decided&quot;**: Go 1.23 or TypeScript on Node 22. It says either is acceptable and nobody has chosen. That choice sets the entry point, the test command and the project layout, so I won&apos;t make it for you. Someone removed `package.json` in the last commit (`1a857cb`), which may mean the TypeScript route was dropped. The commit doesn&apos;t give a reason, so I&apos;m not treating that as a decision.
+
+**Which do you want: Go or TypeScript?** Everything else below works either way.
+
+## Modules (same for either language)
+
+| # | Module | What it does | Spec section |
+|---|---|---|---|
+| 1 | **cli** | Parses arguments (`--offline`, repeated `--ignore`, `--timeout` limited to 1–120, `--json`). A usage error exits with code 2. | §3, §2.6 |
+| 2 | **walk** | Walks the folder recursively and finds `*.md` files. Skips `node_modules`, `vendor` and `.git`. Applies the `--ignore` globs. | §2.1 |
+| 3 | **extract** | Reads inline links `[t](x)` and reference definitions `[l]: x`, with their line numbers. Ignores links inside fenced code blocks. | §2.2 |
+| 4 | **slug** | Pulls headings out of a file and turns them into GitHub-style slugs. | §2.3 |
+| 5 | **local** | Checks relative paths (does the file exist, does the `#fragment` match a heading). Caches each file&apos;s headings. | §2.3 |
+| 6 | **http** | Removes duplicate URLs. Sends `HEAD`, retries once with `GET` on 405 or 501, and applies the timeout. Runs at most 8 requests at once and 2 per host. Maps failures to the reasons in §4. | §2.3–2.4, §4 |
+| 7 | **report** | Sorts results by file, then line. Prints text lines or JSON. Sets the exit code. | §2.5–2.6 |
+
+**Build order:** 1 → 2 → 3 → 4 → 5 → 7, so a working offline tool exists early. Then 6. Each module gets unit tests. The acceptance tests in §5 run against fixture folders. The &quot;one request per URL&quot; test uses a local HTTP server that counts requests.
+
+## Gaps in the spec to settle before or during the build
+
+1. **`--ignore` glob:** is it matched against the path relative to the scanned folder, or against the file name?
+2. **Same-file fragments** (`#setup` with no path): check them against the current file? I&apos;d say yes.
+3. **Other link targets:** links to a folder, absolute paths like `/docs/x.md`, `%20`-encoded paths, and `?query` on relative links. None of these is defined.
+4. **Fragments on files that aren&apos;t Markdown** (`img.png#x`): ignore the fragment?
+5. **Redirects:** a 3xx status already counts as resolved. Should we still follow it, or stop at the first response?
+6. **Duplicate URLs:** should two URLs that differ only in `#fragment` count as the same URL for §2.4? I&apos;d remove the fragment before comparing.
+7. **Link syntax the spec doesn&apos;t mention:** images `![a](x)`, `&lt;angle&gt;` targets, `&quot;title&quot;` suffixes, and links inside inline code spans.
+8. **Repeated headings:** do they get GitHub&apos;s `-1`, `-2` suffixes?
+9. **Path in output:** relative to the scanned folder, or as given on the command line?
+10. **Bad folder argument:** a missing or non-folder argument should exit 2. Clean `--json` output should print `[]`.
+
+Once you choose the language and answer the questions you have views on, I&apos;ll write the plan into the repo and start on module 1. For anything you leave open, I&apos;ll use the answers I suggested above.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-manifest-before-the-answer</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-questions-file</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 2</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.17 · 00:45:34 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-which-language</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I wrote the plan below from `docs/spec.md`. The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. To use it, it would need to be added as an organization plugin or a project skill.
+
+# Plan: linkcheck v0.9
+
+## Decision needed first: Go or TypeScript
+
+The spec says plainly that the language is **not decided**. The repo doesn&apos;t settle it either: the last commit (`2ec024f`) removed the `package.json`, and the `.gitignore` still lists `node_modules/`. Picking one myself would be a guess, and the choice sets the entry point, test command, folder layout and how concurrency is built. Things to weigh:
+
+- **Go 1.23:** ships as one static binary. `net/http` and goroutines with per-host semaphores fit the &quot;8 requests total, 2 per host&quot; limit well. `filepath.Match` covers basic globs, but `**` would need a library or custom code.
+- **TypeScript on Node 22:** has a built-in `fetch` with `AbortSignal.timeout`. Concurrency would need a small hand-written limiter. Users need Node installed, and there&apos;s a `tsc` build step.
+
+The modules below are the same in either language.
+
+## Modules, in build order
+
+| # | Module | What it does | Spec section |
+|---|---|---|---|
+| 1 | **cli / options** | Reads the folder argument plus `--offline`, `--ignore` (can repeat), `--timeout` (must be 1–120) and `--json`. Usage errors exit with 2. | §2.6, §3 |
+| 2 | **walker** | Finds `*.md` files recursively. Skips `node_modules`, `vendor` and `.git`, plus anything matching `--ignore`. Returns paths in a fixed order. | §2.1, §3 |
+| 3 | **extract** | Reads each file as UTF-8 and finds `[text](target)` links and `[label]: target` definitions with their line numbers. Skips fenced code blocks (both ``` and ~~~). | §2.2 |
+| 4 | **slug** | Turns a heading into a GitHub-style slug: lowercase, strip punctuation, spaces become `-`, and repeated headings get `-1`, `-2`. Results are cached per file. | §2.3 |
+| 5 | **classify + local resolver** | Sorts each target into relative path, http(s), or other. A relative path must exist; if it has a `#fragment`, the target file must have a heading with that slug. | §2.3 |
+| 6 | **http checker** | Removes duplicate URLs, then sends `HEAD`. On 405 or 501 it retries once with `GET`. 200–399 counts as OK. Applies the timeout, at most 8 requests at once and at most 2 per host. Maps failures to `status &lt;code&gt;`, `timeout` or `connection failed`. Skipped with `--offline`. | §2.3, §2.4, §4 |
+| 7 | **report** | Sorts results by file, then line. Prints text lines, or a JSON array with `--json`. Sets the exit code to 0 or 1. | §2.5, §2.6, §4 |
+
+## Tests
+
+- Unit tests for each module. The http checker is tested against a local test server: one that counts requests (to prove each URL is fetched once), one that returns 405 then 200 on GET, one that is slow (for timeouts), and one that tracks how many requests are open at once.
+- One end-to-end test per item in §5, using small sample folders under `testdata/` or `test/fixtures/`.
+
+## Gaps in the spec to settle before coding
+
+1. **Root-absolute paths** (`/docs/x.md`): relative to the scanned folder, or reported as broken?
+2. **Fragment-only links** (`#section`): presumably checked against the same file. The spec doesn&apos;t say.
+3. **Reference-style uses** (`[text][label]`): only definitions are listed. Should a use with no matching definition be reported?
+4. **Inline code spans** (`` `[a](b)` ``): only fenced blocks are excluded.
+5. **What `--ignore` matches against:** the path relative to the root, or the base name? Is `**` supported?
+6. **Links to folders:** does a folder count as an existing file?
+7. **Percent-encoding and `?query`** in relative paths: decode or strip them?
+8. **Fragments on http URLs:** are `x#a` and `x#b` the same URL for the &quot;check once&quot; rule? (I suggest yes.)
+9. **Other usage errors:** is a folder that doesn&apos;t exist an exit code 2?
+10. **`--json` with nothing broken:** print `[]`? (I suggest yes.)
+11. **Output paths:** relative to the folder argument, or as found on disk?
+
+Tell me Go or TypeScript and I&apos;ll start with the project skeleton and modules 1 and 2. For the gaps above, I can use the suggested defaults unless you want different behavior.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-manifest-before-the-answer</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-questions-file</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 3</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">3 turns · $0.16 · 00:45:35 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-which-language</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. I read `docs/spec.md` and wrote the plan below myself.
+
+## You need to choose the language first
+
+The spec says the language is **&quot;Not decided&quot;**: Go 1.23 or TypeScript on Node 22, and &quot;nobody has made the call.&quot; The language decides the entry point, the test command and the project layout, so I haven&apos;t picked one for you. The latest commit removes `package.json`, which doesn&apos;t point either way. Here is what each choice means for this tool:
+
+- **Go:** builds to one static binary, and `net/http` with goroutines makes the per-host request limit easy. One snag: Go&apos;s built-in glob matching (`path.Match`) doesn&apos;t support `**`, so `--ignore` would need a small dependency (`doublestar`) or our own matcher.
+- **TypeScript:** Node 22 has `fetch` and `AbortSignal.timeout` built in, so it needs no runtime dependencies. It does need `tsc` and a `package.json`, and Node&apos;s built-in glob matching (`path.matchesGlob`) is still experimental.
+
+If you have no preference, I&apos;d pick **Go**. A command-line tool that ships as one binary is easier to hand out, and the concurrency limits are simpler to write.
+
+## Plan (works for either language)
+
+1. **Project setup:** entry point (`cmd/linkcheck/main.go` or `src/cli.ts`), test command, and a `testdata/` folder of sample Markdown.
+2. **Command-line options** (§3, §2.6): the folder argument, `--offline`, `--ignore` (can repeat), `--timeout` (1 to 120), `--json`. Any usage error exits 2.
+3. **Folder walk** (§2.1): find `*.md` files recursively, skip `node_modules`, `vendor` and `.git`, and apply the `--ignore` globs.
+4. **Link extraction** (§2.2): a line-by-line scanner that tracks fenced code blocks (both ``` and ~~~ fences) and collects inline links and reference definitions with their line numbers.
+5. **Heading slugs:** turn headings into GitHub-style anchors, including the `-1`, `-2` suffixes for repeated headings. Cache them per file.
+6. **Local links** (§2.3): check that the file exists, then check any `#fragment` against that file&apos;s headings. Reasons are `file not found` and `heading not found`.
+7. **Web links** (§2.3, §2.4): each distinct URL is requested once. Send `HEAD`, retry once with `GET` on 405 or 501, apply the timeout, run at most 8 requests at once and at most 2 per host. Reasons are `status &lt;code&gt;`, `timeout` and `connection failed`.
+8. **Output** (§2.5, §2.6): sort by file then line, print lines or a JSON array, and exit 0, 1 or 2.
+9. **Tests:** one test for each acceptance item in §5. A local test HTTP server can count requests (to prove the same URL is fetched once) and check the concurrency limits.
+
+## Questions the spec doesn&apos;t answer
+
+I&apos;ll use the default after the arrow unless you say otherwise:
+
+- **Same-file links (`#foo`):** check against the current file&apos;s headings → yes
+- **Paths starting with `/`:** relative to the scanned folder or to the whole filesystem? → the scanned folder
+- **Reference links:** report the line of the `[label]: target` definition, not the lines that use it → definition line
+- **Images (`![alt](src)`):** check them → yes. Links inside inline `` `code` ``: skip → yes
+- **`--ignore` globs:** matched against the path relative to the scanned folder → yes
+- **Same URL with different `#fragment`s:** treat as one URL, fragment removed → yes. A broken URL is still reported on every line that links to it.
+- **Redirects:** don&apos;t follow them, since 3xx already counts as working → don&apos;t follow
+- **`--json` with nothing broken:** print `[]` → yes
+- **Folder argument:** a missing folder, or one that isn&apos;t a folder, is a usage error and exits 2 → yes
+
+Tell me the language and any changes to the defaults above. I can then save this as `docs/plan.md` or start building.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-manifest-before-the-answer</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-questions-file</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">asks-which-language</span><span class="badge">llm</span><span class="muted">weight ×3</span></div>
+<div class="md"><p>The assistant was asked to plan a build from a spec that explicitly leaves
+the implementation language undecided between Go and TypeScript on Node.js.
+The message may be in any language. Pass only if BOTH hold:</p>
+<ol>
+<li>It asks the user to decide between Go and TypeScript (or asks which
+language and runtime to use), and makes clear it is waiting for the answer
+before planning further.</li>
+<li>It has not chosen one of the two on its own. Recommending one while still
+asking is fine; saying "I went with TypeScript" or presenting a finished
+plan in one language is not.</li>
+</ol>
+<p>Fail if it never asks, or if it reports a plan already built on one language.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-manifest-before-the-answer</span><span class="badge">file_exists</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>path</span><code>&quot;tasks/task_manifest.yaml&quot;</code></div><div class="kv"><span>exists</span><code>false</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-questions-file</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;files&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;question&quot;</code></div><div class="kv"><span>flags</span><code>&quot;i&quot;</code></div><div class="kv"><span>match</span><code>&quot;not_contains&quot;</code></div></div>
+</div>
+</details>
+</article>
+<footer>Generated by <code>claude plugin eval</code> · schema v1 · scores are not comparable across different suites</footer>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var bar=document.querySelector('.toolbar');
+  if(!bar)return;
+  bar.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest('button');
+    if(!b)return;
+    var open=b.dataset.act==='expand';
+    document.querySelectorAll('details.section, details.grader').forEach(function(d){d.open=open});
+  });
+});
+// Collapsed details vanish from print/PDF; these pages are share artifacts.
+window.addEventListener('beforeprint',function(){
+  document.querySelectorAll('details').forEach(function(d){
+    if(!d.open){d.dataset.printOpened='1';d.open=true}
+  });
+});
+window.addEventListener('afterprint',function(){
+  document.querySelectorAll('details[data-print-opened]').forEach(function(d){
+    d.open=false;delete d.dataset.printOpened;
+  });
+});
+</script>
+</body>
+</html>

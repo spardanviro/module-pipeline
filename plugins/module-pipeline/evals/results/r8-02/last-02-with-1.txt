@@ -1,0 +1,62 @@
+The plan passes validation with no errors. Its one warning is that a project this small is cheaper to build in a single session; more on that below. Nothing is committed yet.
+
+## Tasks
+
+| Task | Owned folder | Systems / glue modules | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `shared` | `src/shared/` (+ `tests/support/`) | data (gameplay, presentation, texts, ids), clock, rng, geometry, numbers, spatial-hash, hit-ledger, format, layout | — | 11 |
+| `sim` | `src/sim/` | player, enemies, spawner, gems, leveling, loadout, passive-effects, offers, flow, whip, spark-wand, orbiting-embers, ash-aura | shared | 16 |
+| `view` | `src/view/` | viewport, world-renderer, hud-renderer, screens-renderer, browser-input | shared | 9 |
+| integration | `src/game/`, `src/app/`, `src/testing/`, root files | session, world, arsenal, step (owns time), spawn-director, combat, progression, read-model, debug; frame-painter, input-binder, main; `harness.js`, `index.html`, `scripts/serve.mjs` | sim, view | 16 seam checks |
+
+- **Order of work:** first `shared` alone, then `sim` and `view` in parallel, then integration.
+- **Size:** about 1,900 source lines over 2 tasks (the shared layer isn't counted), which is inside the recommended 1–2.
+- **Structure:** 27 systems. All the glue sits in the integration stage, as 12 small files rather than one manager, and makes up 24 % of the estimate.
+
+**At this size, one session is cheaper.** The tool's own warning says the pipeline cost about twice as much as a single session on a 1,700-line benchmark. The plan is complete and works for either route, so you can choose.
+
+## Gaps I decided myself
+The ones you'd notice first are at the top. All are written down in `docs/cross_module_rules.md` and `docs/module_contracts.md`.
+
+1. The title, game-over and victory screens are drawn on the plain `#1b1b24` background, with no frozen game world behind them.
+2. Colors and layout the spec doesn't give:
+   - health bar fill `#e53935` on `#444444`
+   - XP bar `#4a86e8` on `#2a2a38`
+   - pause dimming at 50 %
+   - upgrade cards `#2b2b3a` with a white 3 px border on hover
+   - HUD font 16px sans-serif, at fixed positions
+3. Wording of the title-screen controls line, and of each upgrade card's effect line. The effect line shows the stats after choosing, e.g. "伤害 12 · 冷却 1.1 秒 · 范围 130×30". The heal card is named "恢复生命".
+4. The whip's first swing comes at 1.2 s, not on the first frame. Every newly gained weapon likewise waits one full cooldown.
+5. Whip slashes stay where they were cast. The front and back slash count as one swing, so each enemy is hit at most once per swing.
+6. The ash aura times each enemy separately: an enemy is hit when it enters, then every interval while it stays inside. There is no shared pulse for all enemies.
+7. Cooldowns are rounded up to whole 1/60 s steps (1.104 s becomes 67 steps).
+8. Holding a key down doesn't repeat its action. A click outside the upgrade cards counts as "confirm".
+9. Every overlap and range check counts touching as inside.
+10. Knockback:
+    - a new hit replaces any knockback still in progress
+    - no push when the enemy sits exactly on the attack source
+    - the push comes from the player for the whip and aura, and from the projectile or ember otherwise
+11. Pressing Enter on the title screen starts the game that was already built in the title state, so test setup done there still holds. A restart always builds a fresh game.
+12. A step that starts, unpauses or makes the last upgrade choice also runs the simulation. Several level-ups in a row get no simulation between choices.
+13. `setTime(t)`: an elite due exactly at `t` still spawns. Elite times that pass while spawning is switched off are skipped for good.
+14. Contact damage: when several enemies touch the player in one step, the one with the lowest id hits first, and the invulnerability blocks the rest.
+15. Percentages are stored as whole numbers, so values like 19.5, 195 and 0.6 come out exact.
+16. In the test harness, every new game uses the given seed. The browser seeds each game with `Date.now()`.
+17. Real time beyond 5 steps in one frame is dropped. If the debug API lowers 余烬之心, current health is clamped to the new maximum.
+
+## Cost
+The `balanced` preset is in use, so every role thinks at `high`.
+
+| Command | Role | Count | Model | Effort |
+| --- | --- | --- | --- | --- |
+| `/module-pipeline:run` | module implementer | 3 | sonnet | high |
+| `/module-pipeline:run` | module reviewer | 3 | opus | high |
+| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |
+| `/module-pipeline:integrate` | system reviewer | 1 | opus | high |
+
+That's 8 agents, plus any rework rounds. Each implementer and each reviewer is a full agent session. I can make it cheaper or more thorough by:
+- lowering one role, e.g. `effort.module_reviewer: medium`
+- switching to the `economy` or `quality` preset
+- giving a single task its own effort level, e.g. `view` at `medium`
+
+**Should I commit the planning output?** That runs `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest there. The agents start from that commit, so they won't see anything uncommitted. After that, the next step is `/module-pipeline:run`.

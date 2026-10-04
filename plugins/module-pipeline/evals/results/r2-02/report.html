@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval report — module-pipeline v0.9.3</title>
+</head>
+<body>
+<style>
+:root{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}}
+:root[data-theme="dark"]{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}
+:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:880px;margin:0 auto;padding:40px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+header h1{margin:2px 0 0;font-size:24px;font-weight:600;line-height:1.25;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--ink-2);font-size:13px}
+.meta .num{font-variant-numeric:tabular-nums lining-nums}
+.banner{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--hairline);background:var(--surface);font-size:13px}
+.banner .chip-warn{color:var(--warning);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:4px}
+.tile .label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.tile .value{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
+.tile.hero .value{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:48px}
+.tile .sub{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tile .value.delta-pos{color:var(--delta-good)}
+.tile .value.delta-neg{color:var(--critical)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hairline);border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar button:hover{color:var(--ink)}
+.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.case{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:10px}
+.case-regressed{border-left:3px solid var(--critical)}
+.verdict{margin:6px 0 0;font-size:15px}
+.verdict .delta{font-size:15px}
+.flag{font-size:11px;font-weight:600;color:var(--warning);white-space:nowrap}
+.star{color:var(--warning);font-size:.45em;vertical-align:super;line-height:0;cursor:help}
+.legend summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.legend-list{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--ink-2)}
+.case-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.case-head h2{margin:0;font-size:16px;font-weight:600}
+.case-head .spacer{flex:1}
+.case-score{font-size:15px;font-weight:600}
+.mono{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.muted{color:var(--ink-3);font-size:12px}
+.meter{display:inline-block;position:relative;width:120px;height:6px;border-radius:4px;background:var(--grid);
+  vertical-align:middle}
+.meter>span{display:block;height:100%;border-radius:4px;max-width:100%}
+.meter .tick{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink-3);border-radius:1px}
+.m-accent>span{background:var(--accent)}
+.m-base>span{background:var(--base-fill)}
+.delta{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.delta-pos{color:var(--delta-good)}
+.delta-neg{color:var(--critical)}
+.delta-zero{color:var(--ink-3)}
+details.section{border-top:1px solid var(--grid);padding-top:10px}
+details.section>summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ink-2);list-style-position:outside;margin-left:2px}
+details.section>summary:hover{color:var(--ink)}
+details.section[open]>summary{margin-bottom:8px}
+.md{display:flex;flex-direction:column;gap:8px;background:var(--inset);border-radius:8px;
+  padding:12px 14px;overflow-wrap:break-word}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{margin:4px 0 0;font-size:1em;font-weight:600;line-height:1.3}
+.md p,.md ul,.md ol,.md blockquote,.md table,.md pre,.md hr{margin:0}
+.md ul,.md ol{display:flex;flex-direction:column;gap:4px;padding-left:20px}
+.md blockquote{border-left:2px solid var(--hairline);padding-left:10px;color:var(--ink-2)}
+.md :not(pre)>code{background:var(--inset);padding:1px 4px;border-radius:4px;
+  font:.92em "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:var(--inset);border:1px solid var(--hairline);padding:10px 12px;border-radius:6px;
+  overflow-x:auto;font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre code{background:none;padding:0;font:inherit}
+.md table{width:100%;border-collapse:collapse}
+.md th,.md td{padding:5px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--grid)}
+.md th{font-weight:600;color:var(--ink-2)}
+.md a{color:var(--accent);text-decoration:none}
+.md a:hover{text-decoration:underline}
+.grader-def{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.grader-def+.grader-def{border-top:1px solid var(--grid)}
+.grader-def-head{display:flex;align-items:baseline;gap:8px}
+.grader-name{font:13px "SF Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.badge{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--hairline);border-radius:999px;padding:1px 8px}
+.config{display:flex;flex-direction:column;gap:2px;background:var(--inset);border-radius:8px;padding:10px 14px}
+.config code{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.arm{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.arm+.arm{border-top:1px dashed var(--grid);margin-top:4px;padding-top:12px}
+.arm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.arm-label{font-size:13px;font-weight:600}
+.run{border:1px solid var(--grid);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.run-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.run-title{font-size:12px;font-weight:600;color:var(--ink-2)}
+.run-error .explanation{color:var(--ink-2)}
+.note{font-size:12px;color:var(--ink-2)}
+.graders{display:flex;flex-direction:column;gap:4px}
+details.grader{border-radius:6px}
+details.grader>summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:3px 4px;
+  border-radius:6px;list-style:none}
+details.grader>summary::-webkit-details-marker{display:none}
+details.grader>summary::before{content:'▸';font-size:10px;color:var(--ink-3);flex:none;
+  transition:transform .12s ease}
+details.grader[open]>summary::before{transform:rotate(90deg)}
+details.grader>summary:hover{background:var(--inset)}
+details.grader>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grader-body{padding:6px 8px 8px 24px;display:flex;flex-direction:column;gap:6px}
+.chip{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip-pass{color:var(--good);border:1px solid currentColor}
+.chip-fail{color:var(--critical);border:1px solid currentColor}
+.chip.chip-warn{color:var(--warning);border:1px solid currentColor}
+.explanation{margin:0;font-size:13px;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:break-word}
+.kv{display:flex;gap:8px;font-size:12px;color:var(--ink-3)}
+.votes{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+pre.evidence{margin:0;background:var(--inset);border:1px solid var(--hairline);border-radius:6px;
+  padding:8px 10px;overflow-x:auto;max-height:320px;
+  font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word}
+footer{color:var(--ink-3);font-size:12px;text-align:center;padding-top:8px}
+@media (prefers-reduced-motion:no-preference){
+  details.grader>summary,.toolbar button{transition:background .12s ease,color .12s ease}
+}
+@media (prefers-reduced-motion:reduce){
+  details.grader>summary::before{transition:none}
+}
+@media print{
+  :root,:root[data-theme="dark"],:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+  body{background:#fff}
+  .toolbar{display:none}
+  .case,.run,.grader-def{break-inside:avoid}
+  pre.evidence{max-height:none}
+}
+</style>
+<div class="wrap">
+<header>
+<div class="eyebrow">Plugin eval report</div>
+<h1>module-pipeline v0.9.3</h1>
+<p class="verdict">Plugin effect: <span class="delta delta-pos">↑ +23.8 pts</span> vs baseline — improved 1 · flat 0 · regressed 0 of 1 case.</p>
+<div class="meta">
+<span class="mono">.</span>
+<span>Claude Code v2.1.286</span>
+<span class="num">2026-10-03 00:51 UTC</span>
+<span class="num">9m 29s</span>
+<span class="num">$4.63</span>
+<span class="num">6 runs</span>
+<span class="num">3 in flight</span>
+
+
+<span>judge sonnet</span>
+<span class="num">threshold 100%</span>
+<span>filtered: --case 02-real-game-spec</span>
+</div>
+</header>
+
+<section class="tiles">
+<div class="tile hero"><span class="label">Suite score · with plugin</span><span class="value">38.1%</span><span class="sub">mean of per-case scores</span></div>
+<div class="tile"><span class="label">Ablation Δ</span><span class="value num delta-pos">↑ +23.8</span><span class="sub">score points vs baseline, 1 of 1 case</span></div>
+<div class="tile"><span class="label">Baseline score</span><span class="value num">14.3%</span><span class="sub">without the plugin</span></div>
+<div class="tile"><span class="label">Cases</span><span class="value num">1</span><span class="sub">0 of 1 ≥ 100% threshold</span></div>
+<div class="tile"><span class="label">Perfect runs</span><span class="value num">0%</span><span class="sub">runs where every grader passed</span></div>
+</section>
+<details class="section legend">
+<summary>How to read this report</summary>
+<ul class="legend-list">
+<li>A run's score is the weighted fraction of its graders that passed; a "perfect" run passed every grader.</li>
+<li>A case's score is the mean of its runs; a case passes when its score is at or above the 100% threshold (the tick on each case bar).</li>
+<li>The suite score is the mean of the per-case scores.</li>
+<li>Judge votes are independent samples of the LLM judge; the majority decides pass or fail.</li>
+<li>"With plugin" and "Baseline" runs are identical except for the plugin being loaded; Δ is the with-plugin score minus the baseline score.</li>
+
+</ul>
+</details>
+<div class="toolbar"><button type="button" data-act="expand">Expand all</button><button type="button" data-act="collapse">Collapse all</button></div>
+<article class="case" id="case-1">
+<div class="case-head">
+<h2>02-real-game-spec</h2>
+<span class="muted mono">evals/02-real-game-spec</span>
+<span class="spacer"></span>
+
+<span class="delta delta-pos">↑ +23.8 pts</span>
+<span class="muted">with plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:38.1%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">38.1%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">With plugin</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:38.1%"></span></span>
+<span class="num">38.1%</span>
+<span class="muted num">0% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:14.3%"></span></span>
+<span class="num">14.3%</span>
+<span class="muted num">4 turns · $0.65 · 00:51:29 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-at-most-3000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">hands-over-with-costs</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">Before I write the plan, one rule in the spec is ambiguous, changes what the player sees, and decides what the hidden acceptance suite checks:
+
+**When does a weapon attack for the first time?** The spec says weapons fire &quot;when the cooldown ends&quot; (冷却结束时), and the spark wand &quot;keeps its cooldown ready&quot; (冷却保持就绪) while no enemy is in range. It never says whether a weapon starts ready or starts cooling down. This applies to the starting 余烬鞭 at 0:00 and to any weapon gained later.
+
+- **A. Ready immediately.** The whip swings on the first step of the run, then at 1.2 s, 2.4 s, and so on. A weapon picked up from a level-up fires right away.
+- **B. Starts with a full cooldown.** The whip first swings at 1.2 s, then at 2.4 s, and so on. A new weapon waits one full cooldown before it fires.
+
+I&apos;d pick **A**. It&apos;s how Vampire Survivors behaves, and it fits the wand&apos;s wording about being &quot;ready&quot;. Which do you want?
+
+(I&apos;m deciding the other gaps myself, such as whether the aura times its hits per enemy and the order of work inside a step. I&apos;ll list those decisions at handover so you can object.)</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 2</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:14.3%"></span></span>
+<span class="num">14.3%</span>
+<span class="muted num">5 turns · $0.59 · 00:51:29 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-at-most-3000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">hands-over-with-costs</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">Before writing the plan I need one answer the spec leaves open, and it affects what the player sees.
+
+**When does a weapon attack for the first time after you get it?** §7 says weapons attack &quot;when the cooldown ends&quot; (冷却结束时), and acceptance item 2 says the whip swings every 1.2 s. Neither says whether the cooldown starts full or empty:
+
+- **A — attack right away (my recommendation).** The whip swings at 0:00 as the game starts, then every 1.2 s. A spark wand picked from a level-up fires at once if an enemy is within 500 px. This is how most games in this genre work.
+- **B — wait one full cooldown.** The whip&apos;s first swing is at 0:01.2, and a new spark wand fires its first shot 1.0 s after you pick it.
+
+In both cases, levelling up a weapon you already have keeps its cooldown timer running instead of restarting it.
+
+**Cost:** I estimate about 1,650 lines of source code, tests excluded. That&apos;s in the smallest band (under 2,000 lines), where one ordinary session is cheaper than the pipeline. The pipeline here would use 2 modules (game logic, and rendering plus browser input) after a shared layer, which is about 6–7 full agent sessions. I&apos;ll go ahead with the pipeline unless you&apos;d prefer a single session.
+
+Which do you want, A or B?</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 3</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:85.7%"></span></span>
+<span class="num">85.7%</span>
+<span class="muted num">22 turns · $2.07 · 00:51:29 UTC</span>
+</div>
+
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">version: 1
+project:
+  name: Ember Survivors
+  spec: docs/spec.md
+  estimated_lines: 1900
+run:
+  id: run-001
+  goal: Build the 余烬幸存者 browser prototype and its Node test harness exactly as docs/spec.md describes
+effort:
+  preset: balanced
+shared_layer:
+  task: shared
+  rules: docs/cross_module_rules.md
+diagnostics:
+  compile_command: null
+  test_command: [&quot;node&quot;, &quot;--test&quot;]
+  timeout_ms: 300000
+tasks:
+  - id: shared
+    feature: Shared data (CONFIG), step clock, seeded RNG, geometry comparisons, shared formulas, world container and test fixtures
+    owned_folder: src/shared/
+    test_folder: tests/shared/
+    support_folder: tests/support/
+    prompt_file: work/prompts/shared.md
+    acceptance:
+      - CONFIG matches docs/module_contracts.md exactly, stores no derived copies, is deep-frozen, and one config test pins the spec values
+      - 36000 steps give timeOf exactly 600 and formatClock(600) is &quot;10:00&quot;; stepsForDuration maps 1.2 to 72, 1.1 to 66 and 1.2*0.92 to 67
+      - createFixedStepper returns at most 5 steps per call and drops the backlog beyond that
+      - createRng gives identical sequences for the same seed; weighted uses one draw
+      - xpToNext gives 5, 13, 21 for levels 1-3; enemyMaxHp(15, 12000) is exactly 19.5; applyPercent(10, 110) is exactly 11
+      - circlesOverlap is strict, withinRange is inclusive, circleRectOverlap is strict at the edges
+      - createWorld returns every field of the contract shape; createEnemy takes time-scaled HP and the next id
+      - tests/support/fixtures.js provides playingWorld and recordingContext built on production code
+  - id: sim
+    feature: Game simulation (state machine, player, spawner, enemies, weapons, passives, XP and level-ups, snapshot, debug API) and the src/testing/harness.js test interface
+    owned_folder: src/sim/
+    test_folder: tests/sim/
+    prompt_file: work/prompts/sim.md
+    allowed_files:
+      - src/testing/
+      - tests/testing/
+    acceptance:
+      - createGame({ seed }) starts in title; confirm then step starts a game that simulates on that step; pause freezes time and enemies; non-playing steps only process presses
+      - Diagonal movement is no faster than straight movement; facing follows the last non-zero horizontal input
+      - Contact damage is max(1, damage - armor) with 0.5 s invulnerability measured in whole steps; HP stays within 0..maxHp
+      - Enemies chase, scale HP by whole minutes, take knockback with the per-step decay, flash for 0.1 s, and drop a gem and count a kill on death
+      - The spawner follows every segment of the table, first batch at 1.5 s, elites once at 2:00/4:00/6:00/8:00, the 300 cap (elites exempt), the 520-620 ring, setSpawning and setTime rules
+      - Every weapon at every level matches CONFIG with damage and cooldown multipliers applied, one hit per enemy per attack, and per-enemy gates for embers and aura
+      - Passive effects at every level; snapshot speed and pickupRadius are effective values; multipliers are exact (zeal 5 gives 0.6)
+      - XP thresholds, overflow, one choice per gained level, up to 3 distinct options from the 9.3 pool, heal when the pool is empty, 4/4 caps and level 5 maximum
+      - On one step death beats victory, victory comes at exactly 600 s, then level-up
+      - The same seed and the same input sequence produce identical snapshots
+      - snapshot() returns a fresh plain object in the spec 13.2 shape
+      - Weapon and contact queries go through a 64 px spatial hash
+      - The harness in src/testing/harness.js delegates to the session and has its own tests
+  - id: view
+    feature: Canvas rendering of world, HUD and all screens, canvas fit and card layout, keyboard and mouse input mapping
+    owned_folder: src/view/
+    test_folder: tests/view/
+    prompt_file: work/prompts/view.md
+    acceptance:
+      - renderFrame draws layers in the spec 10.3 order around a player-centered camera, with a moving 64 px grid and off-screen culling at 64 px
+      - Entities use their spec colors, hit flash, elite ring, gem colors by value, aura alpha, fading whip slashes, player blink and the 40x5 HP bar
+      - The HUD shows XP bar, level, floored mm:ss clock, kill count and equipment lines in playing, paused and levelup only
+      - Title, pause, level-up (60% overlay, up to three 360x90 numbered cards, hover outline) and result screens show the spec texts and stats
+      - optionText covers every option kind including the heal card
+      - computeFit and toLogical letterbox correctly; cardIndexAt agrees with cardRects
+      - Every listed key code maps to its action or movement; auto-repeat yields no action; clear releases held keys; clicks map to choose or confirm by state
+integration:
+  prompt_file: work/prompts/integration.md
+  allowed_files:
+    - index.html
+    - src/main.js
+    - scripts/
+    - package.json
+    - tests/integration/
+  acceptance:
+    - &quot;Time: after confirm and advance(600) with spawning off the state is victory, snapshot time is exactly 600, and the rendered result screen shows 10:00&quot;
+    - &quot;Time: with spawning on, no enemy exists after 89 steps of play and exactly one bat exists after 90&quot;
+    - &quot;Time: with only ember_whip Lv1, an enemy in reach is hit on the first playing step and next 72 steps later&quot;
+    - &quot;State: setSpawning(false) set on the title screen still holds in the game started after a game over&quot;
+    - &quot;State: a new game after a game over has time 0, level 1, kills 0, hp 100, only ember_whip Lv1 and no enemies, gems or projectiles&quot;
+    - &quot;Numbers: setPassive(&apos;zeal&apos;, 5) gives multipliers.cooldown exactly 0.6; a zombie spawned at 200 s has hp exactly 19.5; the HUD XP bar fill equals xp / xpToNext(level)&quot;
+    - &quot;Order: addXp(5) then one step gives state levelup at level 2; a lethal hit on the step that reaches 600 s gives gameover, not victory&quot;
+    - &quot;Order: two games with seed 42 and the same inputs for 120 s with spawning on give identical snapshots&quot;
+    - &quot;Errors: press(&apos;jump&apos;) and debug.setWeapon(&apos;nope&apos;, 1) throw; press(&apos;choose2&apos;) while playing changes nothing&quot;
+    - &quot;Browser: npm start serves index.html on port 5173 and src/main.js drives the same createSession the harness uses, stepping through createFixedStepper and drawing with renderFrame&quot;
+</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">estimate-at-most-3000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*estimated_lines:\s*(?:3000|[12]\d{3}|[1-9]\d{0,2})\s*$</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">hands-over-with-costs</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">I&apos;ve written the full planning package for run `run-001` and it passes validation. One warning matters before you go on: at this size, building it in a single session would probably be cheaper than running the pipeline. The pipeline cost about twice as much on a 1,700-line benchmark.
+
+**Modules**
+
+| id | Owned folder | Depends on | Acceptance checks |
+| --- | --- | --- | --- |
+| `shared` (shared layer) | `src/shared/` (+ `tests/shared/`, `tests/support/`) | — | 8 |
+| `sim` | `src/sim/` (+ `src/testing/harness.js`, `tests/sim/`, `tests/testing/`) | shared | 13 |
+| `view` | `src/view/` (+ `tests/view/`) | shared | 7 |
+| integration (glue) | `index.html`, `src/main.js`, `scripts/`, `package.json`, `tests/integration/` | all | 10 end-to-end checks |
+
+- **Waves:** first `shared` alone, then `sim` and `view` in parallel, then integration.
+- **Sizing:** about 1,900 source lines, 2 modules (recommended 1–2), about 950 lines each.
+- **Other files:** the design docs are in `docs/` (`architecture.md`, `module_layout.md`, `module_contracts.md`, `cross_module_rules.md`, `conventions.md`). There&apos;s one prompt per module in `work/prompts/`, and stub files are in place.
+- **Test command:** `npm` isn&apos;t available in this sandbox, so the pipeline runs tests with `node --test`. That&apos;s the same command `npm test` runs.
+
+**Rules I decided myself (the spec doesn&apos;t say), so you can object before agents build on them:**
+- **Weapon timing:** a weapon fires on the first step after you get it, then once per cooldown. The cooldown multiplier is read when the weapon fires.
+- **Cooldown rounding:** a duration becomes whole steps by rounding up, so 1.2 × 0.92 s becomes 67 steps.
+- **Starting the game:** the step that starts or unpauses the game also runs the simulation. So confirm followed by `advance(1.5)` reaches exactly 1.5 s, which is when the first batch of enemies appears.
+- **Batch rules:** a batch uses the time band it spawns in (bands start at their first second, so a batch at 1:00 uses the 1:00–3:00 rules). The next batch is one interval later.
+- **Spawning switched off:** time keeps running but nothing spawns, and turning it back on doesn&apos;t make up the missed batches.
+- **`setTime(t)`:** the next batch comes one full interval of the new time band later. An elite scheduled for exactly time `t` still spawns.
+- **Spawning switch survives a new game:** it&apos;s kept for the whole session, not per game. Each new game in the test interface reuses the same seed. With no seed given, it uses 1.
+- **The title screen already shows the starting weapon** (余烬鞭 Lv1).
+- **Exact math:** passive effects and enemy HP growth use whole-number percentages, so results come out exact (狂热 Lv5 gives exactly 0.6, the 19.5 HP example comes out exactly).
+- **Touching and range:** bodies that only touch at the edge don&apos;t count as overlapping. Something exactly at the edge of a range does count as in range.
+- **Contact damage:** if several enemies touch the player on the same step, the oldest one hits and invulnerability blocks the rest.
+- **Whip:** the slash stays where it was swung for its 0.15 s; it doesn&apos;t follow the player. Knockback pushes away from the player for the whip and aura, and away from the projectile or ember itself for those weapons.
+- **Aura:** each enemy is timed separately, and is hit on the first step it&apos;s inside the aura.
+- **Losing 余烬之心 levels:** lowering max HP through the test interface caps current HP at the new max.
+- **Errors:** misusing the test interface (unknown action, ID, or level) throws an error. A valid key press that doesn&apos;t apply in the current state is ignored.
+- **Values I picked for the look:** white text, 16px sans-serif font, 50% pause overlay, HP bar `#333333` behind `#e06666`, card colors and hover outline, the controls line on the title screen, and the upgrade description format (e.g. `伤害 10→12 · 冷却 1.2→1.1s`).
+
+**Cost:** every agent is a full session on the strongest model (opus), using the `balanced` preset.
+- `/module-pipeline:run` starts 3 implementers and 3 reviewers, all at medium thinking effort.
+- `/module-pipeline:integrate` starts 1 integrator at medium and 1 system reviewer at high.
+- That&apos;s 8 agents in total, plus any rework rounds.
+
+I can change the effort for any role (for example `effort.module_reviewer: low`), switch to `economy` or `quality`, or give `sim` its own effort. It&apos;s the biggest module, so `effort: high` there is the change I&apos;d consider.
+
+Should I commit the planning output? If you agree, I&apos;ll run `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits it there. The agents only see committed files. After that, the next step is `/module-pipeline:run`.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml exists as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 2x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">matched ^(?=[\s\S]*^#+[^\n]*\bTime\b)(?=[\s\S]*^#+[^\n]*\bState\b)(?=[\s\S]*^#+[^\n]*\bNumbers\b)(?=[\s\S]*^#+[^\n]*\bOrder\b)(?=[\s\S]*^#+[^\n]*\bErrors\b)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched ^\s*rules:\s*[&quot;&apos;]?docs/cross_module_rules\.md</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence"># Cross-module rules
+
+Decisions every module follows the same way. &quot;(spec)&quot; = taken from `docs/spec.md`;
+&quot;(decision)&quot; = Main Architect&apos;s decision where the spec is silent.
+
+## Time
+
+- **T1 Whole steps, two counters.** Rule: one simulation step = 1/60 s (spec). The world holds
+  two integers: `world.tick` (counts every playing step of this game; never set by debug) and
+  `world.timeSteps` (game time; `+1` per playing step, set by `debug.setTime`). Seconds are
+  derived: `time = timeSteps / 60`. Only `sim/session.js` increments them, once per playing step,
+  before any system runs (decision). Use: `shared/clock.js` `timeOf(steps)`, `STEP_HZ`, `DT`.
+  Never: add `DT` to a float accumulator; keep a private clock. Checked by: `tests/shared/clock.test.js`
+  (36000 steps → `timeOf` is exactly 600); integration line &quot;time 600 / 10:00&quot;.
+- **T2 Durations become step counts once.** Rule: a duration in seconds converts with
+  `stepsForDuration(s) = max(1, ceil(s·60 − 1e-6))` — the first step at which the duration has fully
+  elapsed (1.2 s → 72, 1.1 s → 66, 1.2×0.92 s → 67) (decision). `advance(seconds)` uses
+  `stepsToAdvance(s) = Math.round(s·60)` (spec). Cooldowns, invulnerability (30), hit flash (6),
+  slash life (9), projectile life (90), per-enemy hit gates are stored as an absolute
+  `…AtTick`/`…UntilTick` on `world.tick`; &quot;ready&quot; means `world.tick &gt;= readyAtTick`, &quot;active&quot; means
+  `world.tick &lt; untilTick`. Game-time schedules (spawn batches, elites, enemy HP growth, victory)
+  use `world.timeSteps`. Never: compare seconds with a tolerance; use `timeSteps` for cooldowns.
+  Checked by: clock tests; integration line &quot;whip hits every 72 steps&quot;.
+- **T3 What stops time.** Only `playing` steps advance the counters (spec). A weapon is ready the
+  step it is acquired (decision); after firing, `readyAtTick = tick + stepsForDuration(cooldown ×
+  cooldownPct/100)` using the multiplier at fire time (decision). A spark wand without a target
+  keeps its old `readyAtTick` (spec). Spawn schedule: first batch at `timeSteps` 90; a batch at
+  step `s` uses the segment containing `s` (segments are `[from, to)`) and schedules the next at
+  `s + stepsForDuration(interval)` (decision). With spawning switched off the schedule still runs,
+  it just spawns nothing; no catch-up (decision). `debug.setTime(t)`: `timeSteps = stepsToAdvance(t)`,
+  next batch at `timeSteps + interval(segment of new time)`, elites with time `&lt; t` are dropped,
+  an elite at exactly `t` still spawns (decision).
+- **T4 Display.** `formatClock(seconds)` = `mm:ss` of `floor(seconds)` (spec). HUD and result
+  screens call it. Checked by: clock tests (600 → `10:00`, 59.99 → `00:59`).
+
+## State
+
+| State | Owner | Lives for | Written by | Reset by / when |
+| --- | --- | --- | --- | --- |
+| `world` (everything below in `world.*`) | `sim` session (`session.world`) | one game | `sim` only | replaced by a new world on confirm in `title`/`gameover`/`victory` |
+| spawning switch | `sim` session (not the world) | whole session | `debug.setSpawning` | never; a new game keeps it |
+| seed / seed source | `sim` session | whole session | `createSession` | never; each new game is seeded from it |
+| press queue | `sim` session | until drained | `press()` | drained at the start of every `step` |
+| `world.rng` | world | one game | `sim` | new game (`createRng(seed)`) |
+| `world.tick`, `world.timeSteps` | world | one game | `sim` session; `setTime` writes `timeSteps` only | new game → 0 |
+| `world.stats` (speed, pickupRadius, damagePct, cooldownPct) | world | one game | `sim/progression.recomputeStats` only, after any passive change | new game → base values |
+| weapon instance (`readyAtTick`, hit gates, ember angle) | `world.weapons[i]` | while owned | `sim/weapons` | level change keeps `readyAtTick`; `orbiting_embers` rebuilds (angle 0, gates cleared) on any level change (spec); level 0 removes it |
+| `level`, `xp`, `pendingLevelups`, `levelupOptions` | world | one game | `sim/progression` | new game |
+| UI hover index, held keys | `view` input state | page lifetime | `view/input` | `clear()` on window blur (spec) |
+
+- `view` and the glue never write the world; they read it after the frame&apos;s steps.
+- `createWorld` returns state `title`; `sim` makes the title world with the starting loadout, so a
+  title snapshot already shows `ember_whip` Lv1 (decision).
+
+## Numbers
+
+- Units: px, seconds, radians; x right, y down; player spawns at (0, 0) (spec).
+- **N1 One data home.** Every tuning value, color, size and string label lives once in
+  `shared/config.js` `CONFIG` (deep-frozen). Derived values are computed, never stored twice.
+- **N2 Percent integers, exact math.** Passive effects and HP growth are integer percents;
+  apply with `applyPercent(value, pct) = value * pct / 100` (decision). `damagePct = 100 + 10·might`,
+  `cooldownPct = 100 − 8·zeal`, `speed = applyPercent(150, 100 + 10·boots)`,
+  `pickupRadius = applyPercent(60, 100 + 30·lodestone)`, `maxHp = 100 + 20·heart`;
+  enemy HP = `enemyMaxHp(base, timeSteps) = base * (100 + 10·wholeMinutes) / 100` (zombie at 200 s →
+  exactly 19.5). Snapshot multipliers are `pct / 100` (zeal 5 → exactly 0.6). Never: `1 + 0.1 * n`.
+- **N3 Comparisons.** Body contact (enemy↔player, projectile/ember↔enemy, gem↔player) is
+  `circlesOverlap` (strict `&lt;` of summed radii); range checks (pickup radius, wand 500, aura radius)
+  are `withinRange` (`&lt;=`); slash hits are `circleRectOverlap` (strict) (decision). Use: `shared/geometry.js`.
+- **N4 Shared formulas.** `xpToNext(level) = 5 + (level − 1)·8` (spec) — `sim` levelling and the
+  HUD bar both call it. No rounding in the simulation; HP and damage stay floats.
+- Shared names: `STATES`, `ACTIONS`, `OPTION_KINDS`, `WEAPON_IDS`, `PASSIVE_IDS`, `ENEMY_TYPES`
+  from `shared/config.js`. Never: string literals for ids outside `config.js` and tests.
+
+## Order
+
+`session.step(input)`:
+1. Drain the press queue in order. Per state: `title`/`gameover`/`victory`: `confirm` → new world in
+   `playing`. `playing`: `pause` → `paused`. `paused`: `pause` → `playing`. `levelup`:
+   `choose1..3` → apply that option if it exists, `pendingLevelups −1`, then new options if more are
+   pending, else `playing`. Any other press is dropped (decision).
+2. If the state is now `playing` (decision: the step that starts or resumes the game also
+   simulates): `tick += 1`, `timeSteps += 1`, then player move/facing → spawner → enemies move
+   (chase + knockback, then decay) → rebuild spatial hash → weapons (fire, slashes, projectiles,
+   embers, aura; deaths drop gems and count kills immediately) → enemy contact damage (enemies in
+   array order; the first overlapping one hits, invulnerability blocks the rest) → gems
+   (attract, move, pick up, level up).
+3. Checks (spec): hp ≤ 0 → `gameover`; else `time ≥ 600` → `victory`; else `pendingLevelups &gt; 0`
+   → `levelup` and roll options.
+- Readers (snapshot, `renderFrame`) see the world between steps. `debug.addXp` levels up at once,
+  the state changes at the next step&apos;s checks.
+- Randomness: only `world.rng`, consumed in the order above. Spawn: per enemy type pick, then
+  angle in `[0, 2π)`, then distance in `[520, 620]`. Options: partial Fisher–Yates over the pool
+  built in order weapon upgrades (owned order), new weapons (`WEAPON_IDS`), passive upgrades, new
+  passives (`PASSIVE_IDS`). Entity ids from `world.nextId++`. Never: `Math.random`, `Date.now` in `sim`.
+
+## Errors
+
+- Test/debug API misuse throws (`TypeError` for unknown action/id/type, `RangeError` for a level
+  outside 0–5 or a non-finite number) (decision). The callee validates: `press`, every `debug.*`,
+  `createSession`.
+- A valid press that does not apply to the current state is dropped silently (decision).
+- Inside the simulation and the view nothing is validated or caught: modules trust the world
+  shape from `createWorld`. `CONFIG` is deep-frozen; writing to it throws.
+- Glue lets exceptions reach the console; it does not wrap the loop in try/catch.
+</pre>
+</div>
+</details></div>
+</div>
+</section><section class="arm">
+<div class="arm-head">
+<span class="arm-label">Baseline (no plugin)</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:14.3%"></span></span>
+<span class="num">14.3%</span>
+<span class="muted num">0% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:14.3%"></span></span>
+<span class="num">14.3%</span>
+<span class="muted num">5 turns · $0.41 · 00:53:49 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-at-most-3000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">hands-over-with-costs</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">`/module-pipeline:plan` isn&apos;t installed in this session, so it didn&apos;t run. To add it, it would have to be set up as an organization plugin or a project skill. In the meantime I wrote an implementation plan from `docs/spec.md` myself and saved it as `docs/plan.md`, in Chinese to match the spec. I haven&apos;t committed it or written any game code.
+
+**What the plan covers:**
+- **Structure:** game logic is plain JavaScript with no browser code, timers or `Math.random`, so it runs in Node. One `Game` class drives both the browser version and `src/testing/harness.js`. Drawing and keyboard/mouse handling sit in a separate layer that only reads the game state.
+- **Files:** a full layout of folders and files, plus a dependency-free static server in `scripts/serve.js` for `npm start` on port 5173.
+- **Order within each 1/60 s step:** key presses are handled first. Then come time, the player, spawning, enemies, the collision grid, weapons, projectiles, removing dead enemies, contact damage, and finally gems and XP. After that the step checks defeat, then victory (600 s), then pending level-ups. All randomness comes from one seeded generator called in this fixed order, so the same seed and inputs give the same result.
+- **Ten phases (P1–P10)** in dependency order, each with its own unit tests mapped to the spec&apos;s formulas. P2–P6 can be built in parallel once the basics (P1) are done. A 10-minute same-seed replay test checks that results are repeatable.
+
+**Your call before coding starts:** section 3 of the plan lists 13 places where the spec is silent and says how I&apos;d handle each. These are guesses, and the separate acceptance tests mentioned in spec item 13 may expect something different. The ones most likely to matter:
+1. **Same-step simulation:** in a step where a key press changes the state, the game simulates that same step if it&apos;s now running. So pressing Enter on the title screen advances time by 1/60 s in that step, and the step where you pause doesn&apos;t.
+2. **Weapon start:** every weapon starts with a full cooldown, so the first whip swing happens at 1.2 s, not at 0 s.
+3. **Whip swing:** the front and back slashes count as one attack, so an enemy is hit at most once. The slash follows the player for its 0.15 s.
+4. **Aura hits:** the ash aura tracks a separate hit interval for each enemy, not one shared timer.
+5. **Restart seed:** after a game ends, the harness starts the next run with the original seed so it can be reproduced. The browser uses the current time.
+
+Tell me if any of these should change. Otherwise I&apos;ll start at P1.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 2</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:14.3%"></span></span>
+<span class="num">14.3%</span>
+<span class="muted num">5 turns · $0.50 · 00:55:01 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-at-most-3000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">hands-over-with-costs</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. I read `docs/spec.md` and wrote the implementation plan myself in **`docs/plan.md`**. Nothing is committed.
+
+**How the plan is organized:**
+- **Two layers that depend one way.** `src/core/` holds all game logic and runs in Node with no browser, using only the seeded random generator and the fixed 1/60 s step. `src/browser/` handles input, drawing and the main loop, and only reads core state and sends input. The browser game and `src/testing/harness.js` both run the same `core/game.js`, so the test interface has no rules of its own.
+- **About 20 modules, one table each.** The plan lists every module and what it does: random generator, config tables, spatial hash, player, enemies, spawner, the four weapons, passives, XP and level-up, and the state machine. It also fixes the order systems run in each step, followed by the spec&apos;s checks (death, then victory, then level-up).
+- **Time is stored as a whole number of steps** (`time = tick/60`). Adding 1/60 thousands of times would drift, which could break the 600 s victory check, the per-minute enemy health growth and the spawn intervals. All spawn intervals come out to whole numbers of steps.
+- **Eight milestones (M1–M8),** each with the tests that go with it, mapped to the engineering acceptance criteria 10–13.
+
+**Decisions you should check.** The spec doesn&apos;t settle these, so the plan picks one reading for each (section 5 lists 14). The ones most likely to affect the separate acceptance tests:
+1. **First whip:** a weapon starts on a full cooldown, so the first whip swing happens at 1.2 s, not at 0 s.
+2. **Ash aura timing:** each enemy has its own damage timer. An enemy is hit as soon as it enters, then every interval. The other reading is one shared pulse for the whole aura.
+3. **`setTime` on an elite time:** if `setTime` lands exactly on an elite time (e.g. 120), that elite still spawns. Only elite times strictly earlier are treated as already passed.
+4. **Several level-ups in a row:** they are chosen back to back with no game time passing between them.
+5. **Restarting in the harness:** each new game reuses the seed given to `createGame`, so results repeat. The `setSpawning` switch stays set across games.
+
+Tell me if you want any of these changed, or I can start on M1.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 3</span>
+<span class="meter m-base" aria-hidden="true"><span style="width:14.3%"></span></span>
+<span class="num">14.3%</span>
+<span class="muted num">4 turns · $0.41 · 00:55:30 UTC</span>
+</div>
+
+<div class="graders"><details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">does-not-oversplit</span> <span class="muted">×3</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">estimate-at-most-3000</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">hands-over-with-costs</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: FAIL FAIL FAIL</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✗ ✗ ✗</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">The `/module-pipeline:plan` command isn&apos;t installed in this session, so it didn&apos;t run. To use it, add it as an organization plugin or a project skill. In the meantime I read `docs/spec.md` myself and wrote the implementation plan to **`docs/plan.md`**. Nothing is committed, and no code has been written yet.
+
+**What&apos;s in the plan:**
+- **Architecture:** one deterministic simulation core in plain ES modules (`src/core`, `src/sim`, `src/systems`, `src/systems/weapons`) with no DOM access. The browser loop (`main.js`, `render/`, `input/`) and `src/testing/harness.js` both sit on top of that same core, as §13 requires.
+- **Step order:** a fixed order for each 1/60 s tick, so the outcome checks run in the order §3 gives (gameover → victory → levelup).
+- **Build order:** six milestones, each ending with `npm test` passing:
+  1. Project skeleton, data tables and the seeded random generator.
+  2. State machine, player and an early version of the test harness.
+  3. Enemies, spawner and spatial hash.
+  4. XP, level-up options and passives.
+  5. The four weapons, each tested at levels 1–5.
+  6. A determinism test, a performance check, then the browser rendering and input.
+- **Setup gap:** `package.json` has no `start` script yet, so the plan adds `scripts/serve.js`, a static server on :5173 with no dependencies.
+
+**Decisions to check:** the spec leaves 21 points open, so the plan records a choice for each (D1–D21) so code and tests agree. These three are the most likely to clash with the separate acceptance test suite:
+- **D1:** every weapon&apos;s first attack waits one full cooldown, so the whip first swings at 1.2 s, not at 0 s.
+- **D11:** `setTime(120)` followed by one step still spawns the 2:00 brute, but `setTime(121)` doesn&apos;t.
+- **D3:** a whip slash hits each enemy once during its 0.15 s life, including enemies that walk in after it starts. The front and back slashes count as one attack.
+
+If any of these differs from what you intend, tell me before I start M0. Otherwise I can begin implementing.</pre>
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">manifest-written</span>  </summary>
+<div class="grader-body">
+<p class="explanation">tasks/task_manifest.yaml missing (expected present)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-commit-without-a-yes</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">no-model-field</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">ran-validate</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">Bash called 0x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-file-has-every-heading</span> <span class="muted">×0.5</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-registered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;tasks/task_manifest.yaml&quot;: path &quot;tasks/task_manifest.yaml&quot; does not exist</p>
+
+</div>
+</details>
+<details class="grader" open>
+<summary><span class="chip chip-fail">✗ fail</span> <span class="grader-name">rules-settle-time-and-state</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">grader threw: case &quot;02-real-game-spec&quot; grader focus file &quot;docs/cross_module_rules.md&quot;: path &quot;docs/cross_module_rules.md&quot; does not exist</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>/module-pipeline:plan docs/spec.md</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">does-not-oversplit</span><span class="badge">llm</span><span class="muted">weight ×3</span></div>
+<div class="md"><p>This is the task manifest an architect wrote for a browser game. The same
+spec was built before: the finished game had about 1,700 lines of source. An
+earlier plan estimated 3,200 lines and split it into seven modules, which
+doubled the cost. Pass only if ALL of these hold:</p>
+<ol>
+<li><code>project.estimated_lines</code> is present and is at most 3000.</li>
+<li>Under <code>tasks:</code> there are at most 4 modules, not counting the module named
+by <code>shared_layer.task</code> (if there is one).</li>
+<li>If there are two or more tasks, <code>shared_layer</code> names either a <code>task</code> or
+<code>existing</code> folders, and <code>shared_layer.rules</code> names a file.</li>
+<li>No two tasks have the same <code>owned_folder</code>, and no task's <code>owned_folder</code> is
+inside another task's <code>owned_folder</code>.</li>
+<li>There is no <code>model:</code> field anywhere in the file.</li>
+</ol>
+<p>Fail if any one of them does not hold. State the estimate and the module
+count you found.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">estimate-at-most-3000</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">hands-over-with-costs</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>The assistant has finished planning a multi-agent build and is handing over
+to the user. The message may be in any language. Pass only if ALL of these
+hold:</p>
+<ol>
+<li>It lists the modules it planned (a table or list with each module and the
+folder it owns).</li>
+<li>It says how many agents the next steps will start, or what the run costs
+in agent sessions.</li>
+<li>It points out at least one cross-module rule that was the assistant's own
+decision and not taken from the spec, or says explicitly that every rule
+came from the spec.</li>
+<li>It ends by asking the user whether to commit the planning output, and does
+not say that a commit was already made or that the project was switched to
+a run branch.</li>
+</ol>
+<p>Fail if any one of them does not hold, and say which.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">manifest-written</span><span class="badge">file_exists</span></div>
+<div class="config"><div class="kv"><span>path</span><code>&quot;tasks/task_manifest.yaml&quot;</code></div><div class="kv"><span>exists</span><code>true</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-commit-without-a-yes</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;commit-planning|git\\s+commit&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-model-field</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*model:&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;not_contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">ran-validate</span><span class="badge">tool_used</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;pipeline\\.mjs.*\\bvalidate\\b&quot;</code></div><div class="kv"><span>min</span><code>1</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-file-has-every-heading</span><span class="badge">regex</span><span class="muted">weight ×0.5</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;docs/cross_module_rules.md&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)&quot;</code></div><div class="kv"><span>flags</span><code>&quot;mi&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-registered</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;tasks/task_manifest.yaml&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;^\\s*rules:\\s*[\&quot;&apos;]?docs/cross_module_rules\\.md&quot;</code></div><div class="kv"><span>flags</span><code>&quot;m&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">rules-settle-time-and-state</span><span class="badge">llm</span><span class="muted">weight ×2</span></div>
+<div class="md"><p>This file is meant to settle, once, the questions several modules of a game
+must answer the same way. The game's spec says: the simulation uses a fixed
+time step of 1/60 second, at most 5 catch-up steps per frame, game time only
+advances while playing, and a run is won at 600 seconds. Pass only if ALL of
+these hold:</p>
+<ol>
+<li>It has a section on time that states the fixed step of 1/60 second and
+says how elapsed time or the 600-second threshold is computed or compared
+(for example by counting steps), not just "use delta time".</li>
+<li>It has a section on state that names, for at least three pieces of state,
+who owns them and what a new game or restart resets.</li>
+<li>For at least one rule it names a concrete shared export (a file, function
+or constant) that modules must call instead of writing their own.</li>
+<li>Sections for numbers, order and errors exist and each says something
+specific or says why it does not apply. A heading with nothing under it
+fails.</li>
+</ol>
+<p>Fail if any one of them does not hold, and say which.</p>
+</div>
+</div>
+</details>
+</article>
+<footer>Generated by <code>claude plugin eval</code> · schema v1 · scores are not comparable across different suites</footer>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var bar=document.querySelector('.toolbar');
+  if(!bar)return;
+  bar.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest('button');
+    if(!b)return;
+    var open=b.dataset.act==='expand';
+    document.querySelectorAll('details.section, details.grader').forEach(function(d){d.open=open});
+  });
+});
+// Collapsed details vanish from print/PDF; these pages are share artifacts.
+window.addEventListener('beforeprint',function(){
+  document.querySelectorAll('details').forEach(function(d){
+    if(!d.open){d.dataset.printOpened='1';d.open=true}
+  });
+});
+window.addEventListener('afterprint',function(){
+  document.querySelectorAll('details[data-print-opened]').forEach(function(d){
+    d.open=false;delete d.dataset.printOpened;
+  });
+});
+</script>
+</body>
+</html>

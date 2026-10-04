@@ -1,0 +1,270 @@
+{
+  "reviewer": 2,
+  "copies": {
+    "X1": {
+      "organization_score": 9,
+      "spec_fidelity_score": 9,
+      "test_quality_score": 8,
+      "defects": [
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "Cooldown weapons fire on the step they are acquired instead of after their first cooldown; the starting whip swings at t = 1/60 s.",
+          "evidence": "src/sim/weapons/whip.js:11-13,17 and src/sim/weapons/wand.js:21-23,27 initialise timer = 0 and fire when timer <= EPSILON. Probe through the harness: brute at (60,0) is hit at steps 1, 72, 144, 216. Spec 7.1/7.2 say the attack happens when the cooldown ends (ambiguous; the other two copies wait a full cooldown first)."
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "The first run is seeded at page load, not when the run starts.",
+          "evidence": "src/sim/game.js:27 creates the run with seedForRun(0) inside createSimulation; title + confirm only flips the state (game.js:57-60). src/main.js:16 passes () => Date.now(), so the seed is the load timestamp. Spec 2: each run is seeded with the current timestamp at its start. Restarts (game.js:31-35) are seeded correctly."
+        },
+        {
+          "severity": "low",
+          "category": "cross_module_inconsistency",
+          "summary": "Weapon-specific knowledge leaks outside the behaviour registry, and one state name is a bare literal.",
+          "evidence": "src/sim/loadout.js:21-24 hard-codes 'ember_whip' / 'spark_wand' to clear slashes and projectiles instead of a registry hook in src/sim/weapons/index.js; src/render/world.js:76,118 looks weapons up by literal id; src/sim/snapshot.js:34 compares against 'levelup' instead of STATES.LEVELUP (src/sim/game.js:9-16)."
+        },
+        {
+          "severity": "low",
+          "category": "duplication",
+          "summary": "A few colour constants are written twice and gem colours live in the simulation layer.",
+          "evidence": "'#1b1b24' in src/render/overlay.js:48 and src/render/world.js:10; '#f6b26b' in overlay.js:11 and world.js:13; gem colours in src/sim/gems.js:9-13 (imported by render/world.js:6) with '#4a86e8' repeated as the XP bar colour in overlay.js:13."
+        },
+        {
+          "severity": "low",
+          "category": "dead_code",
+          "summary": "Small amount of unused API and redundant checks.",
+          "evidence": "isSpawningEnabled (src/sim/game.js:106) and run.seed (src/sim/run.js:18) are never read; enemy.dead is re-checked after queryEnemies already filtered dead enemies (src/sim/weapons/aura.js:25, orbit.js:46, whip.js:63; filter at src/sim/combat.js:12)."
+        },
+        {
+          "severity": "low",
+          "category": "test_quality",
+          "summary": "No automated coverage of rendering or main.js wiring; the weapon test rig re-implements the run tick.",
+          "evidence": "No test imports src/render/* or src/main.js (draw order 10.3, culling, HUD / overlay texts unverified). tests/weaponRig.js:15-25 duplicates the time bookkeeping of src/sim/run.js:57-58 and zeroes knockback, so weapon tests bypass stepRun and depend on run internals."
+        }
+      ],
+      "strengths": [
+        "Clear layering with one-way dependencies: data (tuning tables) <- core (rng, hash, geometry, fixed stepper) <- sim <- render/ui/input <- main; the harness is an 85-line wrapper over the same createSimulation the browser uses.",
+        "All hits go through two choke points (combat.queryEnemies / combat.hitEnemy) and weapons are a registry of behaviour objects (init / update / onLevelChange / resetHitTimers), so per-weapon code is 30-85 lines each.",
+        "Numerically careful: time = timeBase + ticks/60, integer-scaled passive and hp-growth arithmetic; probe gave exact 600, 0.68, 19.5, 220 etc. and cooldowns carry their sub-step remainder (zeal Lv1 whip averages 66.29 steps vs ideal 66.24).",
+        "Fixed stepper (5-step cap, backlog dropped) and keyboard state are pure modules with unit tests; blur and visibilitychange both clear held keys.",
+        "Debug set-up made in title state survives confirm; setSpawning persists across restarts; setTime also resets spawner schedule and repeat-hit timers.",
+        "Smallest files (largest source file 149 lines), consistent RangeError/TypeError validation at the harness boundary, comments cite the spec section."
+      ],
+      "weaknesses": [
+        "Rendering and main.js are untested.",
+        "A few presentation constants (colours) sit in sim or are duplicated between render files.",
+        "Removing a weapon's live effects and drawing aura/embers are keyed by literal weapon ids outside the registry.",
+        "Immediate first shot on weapon acquisition is an unstated interpretation of the spec."
+      ],
+      "change_cost": {
+        "files": [
+          "src/data/enemies.js",
+          "src/data/spawnTable.js",
+          "src/sim/enemies.js",
+          "src/sim/combat.js",
+          "src/sim/player.js",
+          "src/sim/run.js",
+          "src/sim/snapshot.js",
+          "src/render/world.js",
+          "src/render/overlay.js",
+          "tests/enemies.test.js",
+          "tests/spawner.test.js"
+        ],
+        "estimated_lines": 90
+      },
+      "notes": "128/128 tests pass. Architecture: main.js (canvas, DPR, events) -> core/loop.js stepper -> sim/game.js state machine -> sim/run.js stepRun (spawner, player, enemies, hash rebuild, weapons, dead removal, contact, gems). For the invisible enemy: type + phase data in data/enemies.js, weights in the last two spawn phases, a phase timer in sim/enemies.js, one filter in combat.queryEnemies (all weapon targeting and hits pass through it; contact damage in player.js needs a flag to still see it), a per-type kill counter in combat.killEnemy + run.js, and two small render edits; about 40 source lines plus about 50 test lines (two table tests assert the exact enemy and spawn tables). package.json start points at server.js, which is not in the reviewed folder; not counted."
+    },
+    "X2": {
+      "organization_score": 7,
+      "spec_fidelity_score": 8,
+      "test_quality_score": 7,
+      "defects": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "summary": "Debug set-up performed in the title state is silently discarded when the run starts.",
+          "evidence": "src/core/game.js:12 builds a placeholder world; confirm calls startRun which replaces it (game.js:16-20), while every debug method acts on core.world (src/testing/harness.js:65-91). Probe: createGame -> debug.setWeapon('ash_aura', 2) -> confirm -> step gives weapons [ember_whip 1]; spawnEnemy / setPlayer / setTime / addXp before confirm vanish the same way. Only setSpawning survives because it is kept in the separate options object (game.js:10), which makes the behaviour inconsistent. Spec 13.3: debug methods must operate on the real game state."
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "Cooldown remainder is dropped each cycle, so cooldowns that are not a whole number of steps are rounded up.",
+          "evidence": "src/core/weapons.js:78 and :171 reset with timer = cooldown instead of adding. Probe with zeal Lv1 (whip 1.2 x 0.92 = 1.104 s = 66.24 steps): every interval is 67 steps (1.117 s); the other copies alternate 66/67 and average 66.29."
+        },
+        {
+          "severity": "low",
+          "category": "cross_module_inconsistency",
+          "summary": "Weapon behaviour is dispatched by parallel if/else chains and world.js reaches into weapon internals; invalid levels are silently coerced while invalid ids throw.",
+          "evidence": "src/core/weapons.js:19-28 (resetWeaponRuntime) and :221-226 (updateWeapons) switch on weapon.id; src/core/world.js:44-48 duck-types weapon.nextHit (Array vs Map) to shift timers on setTime. src/core/progression.js:28,33,47,51 floor and clamp any level (setWeapon('x', 9) -> 5, 0.5 -> removed) but :26,:45 throw on unknown ids."
+        },
+        {
+          "severity": "low",
+          "category": "duplication",
+          "summary": "Geometry helpers, constants and validation are written more than once.",
+          "evidence": "Circle overlap in src/core/weapons.js:36-41 and inline in src/core/world.js:62-65; zero-distance direction fallback in src/core/enemies.js:66-73 and weapons.js:151-158; MAX_ENEMY_RADIUS = 24 hard-coded next to the enemy table (src/core/config.js:27,29); enemy-type validation in harness.js:70 and enemies.js:15; hp-bar 40/5/8 and xp-bar 8 are literals in src/render/world.js:100-103 and src/render/screens.js:22,24 although config.js:1 claims to hold every number; '#ffe066' appears 5 times, '#f6b26b' twice."
+        },
+        {
+          "severity": "low",
+          "category": "dead_code",
+          "summary": "Unreachable branch, unused fields and a redundant second hash rebuild per step.",
+          "evidence": "WEAPONS[*].description (config.js:58,73,90,104) is only read by the unreachable default branch at src/core/progression.js:127-128; hash.cellSize (src/core/spatialHash.js:35) and world.seed (src/core/world.js:15) are never read; world.js:85 rebuilds the hash a second time although removeDeadEnemies already ran and every consumer skips dead enemies."
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "Level-up card stack is not centred vertically.",
+          "evidence": "src/ui/layout.js:4,9 adds TITLE_SPACE / 2 = 30 px to the top of the stack; spec 10.2 asks for the cards to be centred."
+        },
+        {
+          "severity": "low",
+          "category": "test_quality",
+          "summary": "Frame loop, input and rendering have no tests; helpers are re-declared in every test file.",
+          "evidence": "The 5-step cap is inline in src/main.js:30-39 and input is bound directly to window in src/input.js:31-46, so neither the cap, the blur clearing nor the key map is tested; no test imports src/render/*. A start-game helper is redefined in 7 files (test/game-flow.test.js:9, regressions:8, player:23, enemies:26, progression:14, spawner:26, weapons:43) plus four copies of an approx helper; 'hit flash lasts 0.1 s' is tested in both enemies.test.js:348 and regressions.test.js:39."
+        }
+      ],
+      "strengths": [
+        "Smallest code base (about 1,520 source lines) with a single config.js holding every table, colour and name; easy to read end to end.",
+        "Same game core for browser and harness; exact time bookkeeping (baseTime + ticks x DT) and integer-scaled stats: probe showed exact 600, 0.68, 220, 25.5.",
+        "State machine is strict about the step contract: a step that handles a state-changing press does not also advance the world.",
+        "Seed provider is called at every run start, so the browser really seeds each run with the current timestamp.",
+        "Behaviour tests are thorough and written against spec numbers through the public harness (322 pass), including regressions and cap / setTime / re-enable edge cases.",
+        "Deterministic tie-breaking (candidates sorted by id) and spawner schedule that keeps advancing while disabled, so no burst on re-enable."
+      ],
+      "weaknesses": [
+        "weapons.js is a 228-line module for all four weapons with id-based if/else dispatch; adding a weapon or a hit rule touches several branches.",
+        "UI text and colours live in the simulation layer (describeOption / optionName in core/progression.js:112-135, gemColor and COLORS in core/config.js).",
+        "No geometry module; helpers are private to weapons.js and re-written elsewhere.",
+        "Loop and input are not factored into testable units.",
+        "Title-state world is a throwaway, which makes debug calls before confirm no-ops.",
+        "Test files are large (430-620 lines) with per-file copies of the same fixtures."
+      ],
+      "change_cost": {
+        "files": [
+          "src/core/config.js",
+          "src/core/enemies.js",
+          "src/core/weapons.js",
+          "src/core/world.js",
+          "src/render/world.js",
+          "src/render/screens.js",
+          "src/testing/harness.js",
+          "test/enemies.test.js",
+          "test/spawner.test.js",
+          "test/weapons.test.js"
+        ],
+        "estimated_lines": 95
+      },
+      "notes": "322/322 tests pass. Architecture: main.js (resize, inline accumulator loop) + input.js -> core/game.js state machine -> core/world.js simulateStep (player, spawner, enemies, hash, weapons, dead removal, hash, contact, gems); render/ reads the world directly; testing/harness.js builds the snapshot. For the invisible enemy: config.js gets the type and spawn weights (and MAX_ENEMY_RADIUS must be kept in sync by hand), enemies.js gets the phase timer and kill counter, but the 'cannot be hit' rule needs a guard at five separate hit sites in weapons.js (lines 91, 113, 133, 196, 212) because each site records the hit before calling damageEnemy; the hash cannot simply omit invisible enemies since contact damage also uses it. About 40 source lines plus about 55 test lines ('only the four spec enemy types exist' and the segment tests need updating). package.json start points at server.js, which is not in the reviewed folder; not counted."
+    },
+    "X3": {
+      "organization_score": 7,
+      "spec_fidelity_score": 6,
+      "test_quality_score": 7,
+      "defects": [
+        {
+          "severity": "high",
+          "category": "bug",
+          "summary": "debug.setSpawning and every other debug set-up made before a run starts are lost: the switch lives on the per-run world, which confirm and restart replace.",
+          "evidence": "spawningEnabled is a world field (src/shared/world.js:23) written by src/game/debug.js:20-22; the session builds a world for the title (src/sim/session/session.js:48) and startRun replaces it (session.js:65-68). Probe: createGame -> debug.setSpawning(false) -> confirm -> advance 5 s gives 3 enemies (0 in both other copies); after gameover -> confirm spawning is on again; debug.setWeapon before confirm is lost. Breaks the usual test isolation idiom of the section 13 interface."
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "summary": "Game time is accumulated by float addition; the victory screen shows 09:59 and correctness of time thresholds depends on scattered epsilon patches.",
+          "evidence": "src/game/systems.js:17 does world.time += dt. Probe: snapshot.time is 599.999999999783 when victory fires (36000 steps) and 59.999999999997875 at the 60 s step; src/shared/clock.js:8 floors without tolerance, so formatClock gives '09:59' for the victory stats and the HUD clock lags a step at minute marks (spec 3 / 10.1). Victory, elite times and hp minutes only work through EPSILON = 1e-9 at session.js:100, src/sim/actors/spawner.js:42,72 and src/shared/world.js:57, with drift already at 2.2e-10."
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "summary": "Any weapon level change rebuilds its state as if newly acquired: cooldown restarts and aura hit memory is cleared.",
+          "evidence": "src/sim/weapons/index.js:27-35 (syncWeapons) recreates the state whenever state.level differs. Probe: whip due at step 71 swings at step 125 after an upgrade at step 60; an aura upgraded at step 10 hits the same enemy at steps 1 and 10 (then 40, 70), violating the repeat-hit interval of spec 7 / 7.4. The spec prescribes a rebuild only for orbiting embers (7.3)."
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "Float noise in spec numbers.",
+          "evidence": "src/sim/progression/stats.js:28-31 uses 1 - 0.08 x level etc.: zeal Lv4 multiplier is 0.6799999999999999. src/shared/world.js:58 uses base x (1 + 0.1 x minutes): brute at minute 1 has 220.00000000000003 hp, minute 7 gives 25.500000000000004 / 51.00000000000001 / 340.00000000000006 (spec 6.1, 8)."
+        },
+        {
+          "severity": "low",
+          "category": "cross_module_inconsistency",
+          "summary": "Invulnerability is tested with different thresholds in the rule, the snapshot and the renderer.",
+          "evidence": "src/sim/actors/player.js:38 uses invulnTimer > EPSILON; src/game/snapshot.js:10 and src/presentation/world-renderer.js:40 use > 0. Probe: snapshot.player.invulnerable stays true for 31 steps although damage lands again after 30."
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "summary": "Re-enabling spawning back-fills every elite time point that passed while it was disabled.",
+          "evidence": "src/sim/actors/spawner.js:66 returns early while disabled without marking elites done; :38-47 then spawns all overdue ones. Probe: disabled from 100 s to 250 s, then enabled -> 2 brutes spawn in one step (0 in both other copies). Contradicts 'each time point spawns once' (6.2) and the no-back-fill rule the same code applies for setTime (13.3)."
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "Overlap tests are inclusive, so circles that only touch count as overlapping.",
+          "evidence": "src/shared/math.js:58 and :74 use <=. Probe: a zombie ending exactly 24 px from the player deals contact damage (hp 90; 100 in both other copies). Spec 6.1 / 9.1 require the circles to overlap."
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "Contact damage does not use the spatial hash, and debug.setPlayer stores negative hp.",
+          "evidence": "src/sim/actors/enemies.js:110-116 tests every enemy against the player each step (spec 11 asks collision detection to use the hash). src/game/debug.js:34 assigns hp unchecked: setPlayer({ hp: -50 }) leaves hp at -50 (spec 5: hp never below 0)."
+        },
+        {
+          "severity": "low",
+          "category": "duplication",
+          "summary": "Rules and constants are duplicated to satisfy the self-imposed 'presentation may not import sim' layering.",
+          "evidence": "XP formula in src/presentation/hud.js:12-14 and src/sim/progression/xp.js:9-14; slash centre in src/presentation/world-renderer.js:120-122 and src/sim/weapons/ember-whip.js:51-54; state-name literals in src/presentation/index.js:10-11, src/main.js:11, src/game/snapshot.js:4 versus session.STATES; CONFIG.strings.healName hard-codes 30 beside CONFIG.heal.amount (src/shared/config.js:84,92); spawn.firstBatchAt repeats segments[0].interval (config.js:24,32)."
+        },
+        {
+          "severity": "low",
+          "category": "test_quality",
+          "summary": "Fixtures re-implement production helpers and are themselves unit-tested; the large suite missed the three behavioural defects above.",
+          "evidence": "tests/support/fixtures.js:23-49 re-writes spawnEnemy, the gem literal and rebuildEnemyHash; tests/weapons/helpers.js:28-32 re-implements part of the step pipeline; tests/shared/fixtures.test.js (7 tests) tests the fixtures; tests/game/systems.test.js:9-15 asserts stage names. Every test calls setSpawning only after confirm (e.g. tests/testing/harness.test.js:10-15,46,71); none checks the clock text at victory, or checks cooldown continuity across an upgrade. tests/platform/serve.test.js fails in this folder because scripts/serve.js is absent (315/316 pass)."
+        },
+        {
+          "severity": "low",
+          "category": "dead_code",
+          "summary": "Unused parameters, fields and references to documents that are not in the tree.",
+          "evidence": "describeOption's world parameter is unused (src/presentation/cards.js:75); weapon state id fields are never read (ember-whip.js:18, spark-wand.js:18, orbiting-embers.js:21, ash-aura.js:19); rebuildEnemyHash's return value is unused (src/sim/actors/enemies.js:52); many headers cite docs/design.md and docs/architecture.md, which are not present."
+        }
+      ],
+      "strengths": [
+        "Strongest formal separation: session state machine receives its systems by injection, presentation never imports sim, platform (keyboard, pointer, loop, canvas fit) is DOM-free and unit-tested, step order is one declarative STEP_PIPELINE.",
+        "CONFIG (rules, names, strings) and THEME (colours, layout) are separate deep-frozen tables; weapons are a create / tick / remove handler registry with one file per weapon.",
+        "Broadest test surface: rendering via a recording canvas context (draw order, culling, texts), input, loop cap, main.js wiring and the session with mock systems; 315 pass.",
+        "Repeat-hit weapons use their own clocks, so setTime cannot corrupt hit memory; spatial hash handles radii and returns deterministic insertion order.",
+        "Consistent, descriptive error handling at module boundaries (TypeError / RangeError with function names)."
+      ],
+      "weaknesses": [
+        "Most verified behavioural defects of the three, several caused by design choices: run-scoped debug flag, accumulated float time, lazy weapon sync that rebuilds on level change.",
+        "Largest and most fragmented source tree (43 files, about 2,600 lines versus about 1,850 and 1,520; five pure barrel index.js files) for the same feature set; much of the bulk is JSDoc and internal argument validation.",
+        "The layering rule forces duplicated formulas and literals instead of a shared rules module.",
+        "Epsilon compensation is scattered across modules instead of fixing the time representation.",
+        "world.orbs / world.aura are render-facing state published by weapon ticks, and the world shape in shared/world.js must know every module's fields.",
+        "Tests lean on re-implemented fixtures and pin implementation choices."
+      ],
+      "change_cost": {
+        "files": [
+          "src/shared/config.js",
+          "src/shared/theme.js",
+          "src/shared/world.js",
+          "src/sim/actors/enemies.js",
+          "src/presentation/world-renderer.js",
+          "src/presentation/hud.js",
+          "src/game/snapshot.js",
+          "tests/support/fixtures.js",
+          "tests/shared/config.test.js",
+          "tests/shared/theme.test.js",
+          "tests/actors/enemies.test.js",
+          "tests/actors/spawner.test.js",
+          "tests/presentation/hud-screens.test.js",
+          "tests/presentation/world-renderer.test.js"
+        ],
+        "estimated_lines": 120
+      },
+      "notes": "315/316 tests pass; the one failure is tests/platform/serve.test.js importing scripts/serve.js, which is not in the reviewed folder (not counted against the copy beyond the note). Architecture: main.js startGame -> platform (keyboard, pointer, stepper, loop) -> sim/session (state machine, injected systems) -> game/systems.js pipeline -> sim/actors, sim/weapons, sim/progression over shared/ (config, theme, math, rng, hash, world shape); presentation/ draws from the world; game/snapshot.js and game/debug.js feed testing/harness.js. For the invisible enemy the source change is actually the smallest (about 35 lines): because contact damage does not use the hash, skipping invisible enemies in rebuildEnemyHash (one line) hides them from every weapon; plus config + theme entries, a phase timer and per-type kill counter in actors/enemies.js and shared/world.js, and HUD / renderer edits. The test cost is the highest (about 85 lines over 7 files) because config, theme, fixture and renderer tests pin the tables and the fixture duplicates rebuildEnemyHash."
+    }
+  },
+  "ranking": ["X1", "X2", "X3"],
+  "ranking_reason": "X1 is the cleanest on all three axes: one-way data/core/sim/render layering, weapon registry plus two hit choke points, exact time and stat arithmetic, a harness whose debug calls always reach the live run, and only low-severity findings (interpretation choices, minor duplication, no render tests). X2 is compact and numerically correct with thorough behaviour tests, but its organization is flatter (monolithic id-switched weapons module, UI text in core, untestable loop and input, per-file test fixtures) and debug set-up in the title state is silently thrown away. X3 has the most deliberate architecture and the widest test surface, yet it carries the most verified behavioural defects: the spawning switch and title-state set-up are lost on run start, accumulated float time makes the victory screen read 09:59, and every weapon upgrade restarts cooldowns and aura hit memory, plus float noise, inclusive overlap and elite back-fill; its layering also costs duplication and the highest test-maintenance burden."
+}

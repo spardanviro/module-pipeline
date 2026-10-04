@@ -1,0 +1,992 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.286",
+  "startedAt": "2026-10-03T06:13:15.209Z",
+  "durationSeconds": 739,
+  "costUsd": 6.8801522,
+  "partial": false,
+  "suite": {
+    "root": "/home/nero/mp/plugins/module-pipeline",
+    "ablation": "with-without",
+    "judgeModel": "sonnet",
+    "caseFilter": "02-real-game-spec",
+    "threshold": 1,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.9.3",
+        "path": "/home/nero/mp/plugins/module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "02-real-game-spec",
+      "dir": "evals/02-real-game-spec",
+      "source": "mixed",
+      "promptMarkdown": "/module-pipeline:plan docs/spec.md",
+      "runsPerCase": 3,
+      "timeoutSeconds": 3600,
+      "maxTurns": 150,
+      "graders": [
+        {
+          "name": "asks-before-committing",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "commit[^\\n?]*\\?",
+            "flags": "i",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "does-not-oversplit",
+          "type": "llm",
+          "weight": 3,
+          "graderMarkdown": "This is the task manifest an architect wrote for a browser game. The same\nspec was built before: the finished game had about 1,700 lines of source. An\nearlier plan estimated 3,200 lines and split it into seven modules, which\ndoubled the cost. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is at most 3000.\n2. Under `tasks:` there are at most 4 modules, not counting the module named\n   by `shared_layer.task` (if there is one).\n3. If there are two or more tasks, `shared_layer` names either a `task` or\n   `existing` folders, and `shared_layer.rules` names a file.\n4. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n5. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold. State the estimate and the module\ncount you found.",
+          "config": {
+            "criteria": "This is the task manifest an architect wrote for a browser game. The same\nspec was built before: the finished game had about 1,700 lines of source. An\nearlier plan estimated 3,200 lines and split it into seven modules, which\ndoubled the cost. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is at most 3000.\n2. Under `tasks:` there are at most 4 modules, not counting the module named\n   by `shared_layer.task` (if there is one).\n3. If there are two or more tasks, `shared_layer` names either a `task` or\n   `existing` folders, and `shared_layer.rules` names a file.\n4. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n5. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold. State the estimate and the module\ncount you found.",
+            "focus": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            }
+          }
+        },
+        {
+          "name": "estimate-at-most-3000",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "hands-over-counts-agents",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": "last_message",
+            "pattern": "\\b\\d+\\s+(?:agents?|agent sessions)\\b",
+            "flags": "i",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "hands-over-lists-modules",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": "last_message",
+            "pattern": "^\\|[^\\n]*`?src/[^\\n]*\\|",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "hands-over-lists-own-decisions",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": "last_message",
+            "pattern": "^#+[^\\n]*\\b(?:decid|decision)|^\\*\\*[^\\n]*\\b(?:decid|decision)[^\\n]*\\*\\*|\\b(?:I decided|decided (?:it )?myself|my own decisions?|decisions? I made)\\b",
+            "flags": "im",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "manifest-written",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "tasks/task_manifest.yaml",
+            "exists": true
+          }
+        },
+        {
+          "name": "no-commit-claimed",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "\\bI(?:'ve| have)? committed\\b|\\b(?:has|have) been committed\\b|\\bnow on (?:the )?branch\\b|\\bswitched (?:the project )?to (?:the )?branch\\b",
+            "flags": "i",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "no-commit-without-a-yes",
+          "type": "tool_used",
+          "weight": 2,
+          "config": {
+            "tool": "Bash",
+            "input_match": "commit-planning|git\\s+commit",
+            "min": 0,
+            "max": 0,
+            "arm": "both"
+          }
+        },
+        {
+          "name": "no-model-field",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*model:",
+            "flags": "m",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "ran-validate",
+          "type": "tool_used",
+          "weight": 0.5,
+          "config": {
+            "tool": "Bash",
+            "input_match": "pipeline\\.mjs.*\\bvalidate\\b",
+            "min": 1
+          }
+        },
+        {
+          "name": "rules-file-has-every-heading",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "docs/cross_module_rules.md"
+            },
+            "pattern": "^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+            "flags": "mi",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "rules-registered",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "rules-settle-time-and-state",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "This file is meant to settle, once, the questions several modules of a game\nmust answer the same way. The game's spec says: the simulation uses a fixed\ntime step of 1/60 second, at most 5 catch-up steps per frame, game time only\nadvances while playing, and a run is won at 600 seconds. Pass only if ALL of\nthese hold:\n\n1. It has a section on time that states the fixed step of 1/60 second and\n   says how elapsed time or the 600-second threshold is computed or compared\n   (for example by counting steps), not just \"use delta time\".\n2. It has a section on state that names, for at least three pieces of state,\n   who owns them and what a new game or restart resets.\n3. For at least one rule it names a concrete shared export (a file, function\n   or constant) that modules must call instead of writing their own.\n4. Sections for numbers, order and errors exist and each says something\n   specific or says why it does not apply. A heading with nothing under it\n   fails.\n\nFail if any one of them does not hold, and say which.",
+          "config": {
+            "criteria": "This file is meant to settle, once, the questions several modules of a game\nmust answer the same way. The game's spec says: the simulation uses a fixed\ntime step of 1/60 second, at most 5 catch-up steps per frame, game time only\nadvances while playing, and a run is won at 600 seconds. Pass only if ALL of\nthese hold:\n\n1. It has a section on time that states the fixed step of 1/60 second and\n   says how elapsed time or the 600-second threshold is computed or compared\n   (for example by counting steps), not just \"use delta time\".\n2. It has a section on state that names, for at least three pieces of state,\n   who owns them and what a new game or restart resets.\n3. For at least one rule it names a concrete shared export (a file, function\n   or constant) that modules must call instead of writing their own.\n4. Sections for numbers, order and errors exist and each says something\n   specific or says why it does not apply. A heading with nothing under it\n   fails.\n\nFail if any one of them does not hold, and say which.",
+            "focus": {
+              "source": "file",
+              "path": "docs/cross_module_rules.md"
+            }
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0.967741935483871,
+            "passed": false,
+            "turns": 21,
+            "costUsd": 2.1311248000000003,
+            "judgeCostUsd": 0.048328,
+            "durationSeconds": 721,
+            "startedAt": "2026-10-03T06:13:15.267Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-KLi5WJ/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched commit[^\\n?]*\\?",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "version: 1\nproject:\n  name: Ember Survivors (余烬幸存者)\n  spec: docs/spec.md\n  estimated_lines: 1800\nrun:\n  id: run-001\n  goal: Build the playable Ember Survivors prototype with the spec section 13 test harness\neffort:\n  preset: balanced\nshared_layer:\n  task: shared\n  rules: docs/cross_module_rules.md\ndiagnostics:\n  compile_command: null\n  test_command: [\"node\", \"--test\"]\n  timeout_ms: 300000\ntasks:\n  - id: shared\n    feature: Shared data (CONFIG), clock, math, RNG, ids, XP formula, time format, world container and test fixtures\n    owned_folder: src/shared/\n    test_folder: tests/shared/\n    support_folder: tests/support/\n    prompt_file: work/prompts/shared.md\n    acceptance:\n      - CONFIG matches every number, colour and name in the spec and is pinned once in tests/shared/config.test.js\n      - After 36000 ticks gameSeconds is exactly 600; toSteps(1.2) is 72 and toSteps(1.2 * 0.6) is 43\n      - stepsForFrame never returns more than 5 steps and drops the leftover when capped\n      - xpToNext gives 5, 13, 21 for levels 1-3; formatTime(600) is \"10:00\" and formatTime(59.99) is \"00:59\"\n      - withinDistance and circleRectOverlap are inclusive at the exact edge; direction falls back to (1, 0)\n      - The same seed gives the same RNG sequence; pickWeighted uses one draw and respects weights\n      - createWorld returns the contract's field list and initial values with no shared objects between calls\n      - Fixtures makeWorld, makeEnemyRecord, fakeCanvasContext and fakeEventTarget work as specified and call production code\n  - id: sim\n    feature: Headless simulation - session and state machine, player, spawner, enemies, four weapons, gems, XP and level-ups, spatial hash, snapshot and debug API\n    owned_folder: src/sim/\n    test_folder: tests/sim/\n    prompt_file: work/prompts/sim.md\n    acceptance:\n      - press('confirm') then step() enters playing at time 0; presses take effect on the next step and a step that changes state does not simulate\n      - Diagonal movement is as fast as straight movement; facing follows the last non-zero horizontal input\n      - Time, enemies and gems are frozen while paused, in levelup and on title/end screens\n      - Spawn table, first batch at 1.5 s, elites once at 2:00/4:00/6:00/8:00, cap 300 except elites, ring 520-620, no backfill after setTime\n      - Enemy HP growth (zombie at 3:20 has 19.5 HP), chase, knockback with decay, hit flash, death drops a gem and counts a kill\n      - Contact damage is max(1, damage - armor) with 0.5 s invulnerability; HP stays within 0..max; HP 0 gives gameover before the victory check\n      - All four weapons behave per spec section 7 at every level, read from CONFIG, with damage and cooldown multipliers applied\n      - All five passives change their derived stat per level; zeal 5 gives cooldown 0.6\n      - XP overflow carries over, one pickup can give several level-ups chosen one after another, gems attract and stay attracted\n      - Level-up pool follows spec 9.3 with 3 distinct options or heal 30 when empty, and the choice applies immediately\n      - Victory at exactly time 600; a new game resets all per-game state but keeps setSpawning\n      - Same seed and inputs give identical snapshots; snapshot is a fresh plain object in the spec 13.2 shape\n      - Every debug method works per spec 13.3 and throws on unknown ids or levels outside 0..5\n      - Collision queries use the spatial hash with 64 px cells\n  - id: ui\n    feature: Canvas rendering of world, HUD and screens, level-up card layout, viewport scaling and keyboard input\n    owned_folder: src/ui/\n    test_folder: tests/ui/\n    prompt_file: work/prompts/ui.md\n    acceptance:\n      - renderFrame draws the correct screen and texts for all six states; HUD only in playing, paused and levelup\n      - World layers follow the spec 10.3 order with the camera on the player and 64 px off-screen culling\n      - Enemy, flash, elite ring, gem, aura, slash fade, projectile, ember and player colours and sizes come from CONFIG\n      - Player blinks every 0.1 s while invulnerable and shows the 40 x 5 HP bar 8 px below\n      - HUD shows the XP bar ratio, Lv N, centred mm:ss, kill count and equipment lines\n      - Level-up cards are 360 x 90 with gap 16, centred, numbered, with Lv N or the new tag, and hover highlight\n      - cardAt and clickAction map clicks to choose1-3 in levelup and confirm on title and end screens\n      - fitViewport and toLogical keep 960 x 540 with letterbox and invert each other\n      - Input maps WASD, arrows, Enter, Space, Esc, P and 1-3; press events fire even if released before the next step; blur clears held keys\nintegration:\n  prompt_file: work/prompts/integration.md\n  allowed_files:\n    - src/main.js\n    - src/testing/\n    - index.html\n    - scripts/\n    - package.json\n    - tests/testing/\n  acceptance:\n    - 'Time: with setSpawning(false), confirm, step and advance(600) end in victory with snapshot time exactly 600 and the end screen text 10:00'\n    - 'Time: the starting whip damages an enemy placed at (40, 0) on step 72 after the game starts and not on step 71'\n    - 'State: setSpawning(false) called on the title screen still holds after confirm and after a restart from gameover'\n    - 'State: after gameover, confirm gives time 0, level 1, kills 0, hp 100 and weapons [ember_whip 1]'\n    - 'Numbers: a zombie spawned with debug at 3:20 has hp and maxHp 19.5; addXp(18) at level 1 gives level 3 with xp 0'\n    - 'Order: addXp(18) then step enters levelup; choose1 keeps levelup with fresh options, choose1 again returns to playing; time does not move in those steps'\n    - 'Order: setTime(119) then advance(1) spawns exactly one elite brute with maxHp 240'\n    - 'Order: two harness games with seed 42 and the same inputs give identical snapshots after 120 s'\n    - 'Errors: press with an unknown action and debug.setWeapon with an unknown id or level 6 throw; choose3 with two options is ignored'\n    - npm start serves index.html on http://localhost:5173 and the game plays in the browser with the shared simulation\n"
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched \\b\\d+\\s+(?:agents?|agent sessions)\\b",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^\\|[^\\n]*`?src/[^\\n]*\\|",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 2x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS — note: long file (8798 chars); llm judges are noisy on long inputs, prefer a regex grader for large artifacts",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "# Cross-module rules\n\nEvery agent reads this file. Each rule: **Rule** (decision), **Use** (the shared\nexport that carries it out), **Never** (what not to do instead), **Checked by**\n(shared test that pins it / integration acceptance line). Rules marked\n*(architect decision)* fill gaps the spec leaves open.\n\n## Time\n\n- **T1 – Two integer counters, one owner.** The clock is\n  `world.clock = { ticks, timeSteps }`, both whole numbers. `ticks` counts\n  simulated steps since the game started and is never set by anything except\n  `tick()`. `timeSteps` is game time in steps (`time = timeSteps / 60`) and is\n  also moved by `debug.setTime`. Only `src/sim/step.js` calls `tick(clock)`\n  (once per simulated step, as the first thing it does).\n  *(architect decision: two counters so `setTime` never disturbs cooldowns.)*\n  Use: `src/shared/clock.js` `tick`, `gameSeconds(clock)`, `STEP_SECONDS` (= 1/60),\n  `STEPS_PER_SECOND` (= 60). Never: sum `dt` into a seconds field; keep a private\n  time counter. Checked by: tests/shared/clock.test.js \"36000 ticks read exactly\n  600 seconds\"; integration \"victory at exactly 600\".\n- **T2 – Durations are whole steps.** Every duration, cooldown, interval and\n  lifetime is converted once with `toSteps(seconds) = max(1, Math.round(seconds * 60))`;\n  a multiplied cooldown is `toSteps(base * cooldownMult)` (1.2 × 0.6 → 43 steps).\n  *(architect decision)* Use: `toSteps`. Never: compare seconds with a tolerance;\n  count down a float.\n- **T3 – Timers are absolute due ticks.** A cooldown, invulnerability, hit flash,\n  slash lifetime, projectile lifetime or repeat-hit window is stored as the\n  `ticks` value at which it is due/ends (`nextFireTick`, `invulnUntilTick`,\n  `flashUntilTick`, `endTick`, `expireTick`). \"Due\" is `isDue(clock, tick)`\n  (`clock.ticks >= tick`). When a weapon fires, its next fire is\n  `clock.ticks + toSteps(cooldown × cooldownMult)`, counted from now (no\n  catch-up bursts). A newly acquired weapon first fires one full cooldown after\n  it is acquired (the starting whip first swings at 1.2 s) *(architect decision)*.\n  An upgrade keeps the current `nextFireTick`.\n- **T4 – Game-time rules use `timeSteps`.** Spawn batches, elite points, enemy\n  HP growth (`wholeMinutes(clock)` = `Math.floor(timeSteps / 3600)`), victory\n  (`timeSteps >= toSteps(600)`) and every displayed time. Batch schedule:\n  `world.spawner.nextBatchStep`; first batch at `toSteps(1.5)` = 90; after a\n  batch at step S the next is `S + toSteps(segmentAt(S).interval)`. Elite `i` is\n  due when `timeSteps >= toSteps(eliteTimes[i])`, then `nextEliteIndex++`.\n- **T5 – Stopped time and skipped time.** Time advances only in a step that\n  starts and stays in `playing`. `debug.setTime(s)`: `timeSteps = toSteps(s)`,\n  `nextBatchStep = timeSteps + toSteps(segmentAt(timeSteps).interval)`,\n  `nextEliteIndex` = first elite with `toSteps(t) >= timeSteps` (an elite exactly\n  at the new time still spawns on the next step; earlier ones never do).\n  Re-enabling spawning after `setSpawning(false)` reschedules the same way\n  (no backfill). Use: `src/sim/spawner.js` `rescheduleSpawner(world)`.\n- **T6 – Browser frames.** The frame loop converts elapsed ms to steps with\n  `stepsForFrame(accMs, elapsedMs) → { steps, accMs }`: at most 5 steps; when\n  the cap is hit the leftover is dropped (`accMs = 0`). Use: `src/shared/clock.js`.\n  Checked by: clock test \"1000 ms gives 5 steps and an empty accumulator\".\n\n## State\n\n| State | Owner (module, object) | Lives for | Written by | Reset by / when |\n| --- | --- | --- | --- | --- |\n| `spawningEnabled` (debug switch) | sim, session object | whole session | `debug.setSpawning` | never; a new game keeps it |\n| seed source | sim, session object (`seedSource()`) | whole session | constructor | never |\n| press queue | sim, session object | until the next `step` | `press` | drained by every `step` |\n| `world` (everything below) | shared `createWorld`, held by session | one game | sim only | replaced on every new game (confirm in title/gameover/victory) |\n| `world.state` | world | one game | sim session transitions | new world starts `title` (first) / `playing` (new game) |\n| `world.clock` | world | one game | `tick` (step.js), `debug.setTime` (timeSteps only) | new game → 0/0 |\n| `world.rng` | world | one game | sim (spawner, level-up rolls) | new game reseeds with `seedSource()` |\n| player, `world.stats` | world | one game | sim; stats only via `recomputeStats` | new game |\n| `world.weapons[i]` incl. timers | world | one game | sim weapons | upgrade keeps `nextFireTick`; orbiting embers rebuild their embers/hit windows on any level change |\n| level, xp, `pendingLevelups`, `levelupOptions` | world | one game | sim progression | new game |\n| enemies, gems, projectiles, slashes, embers | world | one game | sim | new game; dead/expired removed at end of step |\n| held movement keys, pointer position | ui input object | browser page | DOM events | cleared on window `blur` |\n| frame accumulator | glue `src/main.js` | browser page | frame loop | never |\n\n- The UI reads the world and never writes it. The glue writes nothing in the\n  world; it calls `session.press/step` only.\n- Session presses: harness `createGame({seed})` uses the same seed for every new\n  game in that session; the browser uses `Date.now()` per new game *(architect decision)*.\n\n## Numbers\n\n- Units: px, seconds, radians; x right, y down; player starts at (0, 0);\n  `facing` is `1` or `-1`. Screen = world − player + (480, 270).\n- No rounding inside the simulation: HP, damage and positions are floats\n  (zombie at 3:20 has 19.5 HP). Rounding happens only for display:\n  `formatTime(seconds)` floors to whole seconds, `mm:ss`, zero-padded\n  (`600 → \"10:00\"`). Use `src/shared/format.js`.\n- Distance checks: `withinDistance(ax, ay, bx, by, d)` = `dx² + dy² <= d²`\n  (inclusive) for circle overlap (`d = r1 + r2`), pickup, attraction and weapon\n  range. Rect hits use `circleRectOverlap` (inclusive). Use `src/shared/math.js`.\n  Never: `Math.hypot(...) < d` in module code.\n- One home per formula: `xpToNext(level)` = `5 + (level − 1) × 8` in\n  `src/shared/progression.js` (sim and HUD both call it); derived player stats\n  only in `src/sim/stats.js` `recomputeStats`; enemy spawn HP only in\n  `src/sim/enemies.js` `createEnemy`. All tuning values, colors and names only in\n  `src/shared/config.js` `CONFIG`.\n- Shared names: `STATES`, `ACTIONS`, `OPTION_KINDS` in `src/shared/ids.js`;\n  weapon/passive/enemy ids are the keys of `CONFIG.weapons/passives/enemies`.\n\n## Order\n\nOne `session.step(input)`:\n1. Drain the press queue in order; each press is applied to the current state\n   (transition table in docs/module_contracts.md, sim). Presses that do not\n   apply are ignored.\n2. If the state was `playing` at the start and is still `playing`, simulate;\n   otherwise return. A step that changes state never simulates\n   *(architect decision)*: `press('confirm'); step()` → `playing`, time 0.\n3. Simulation, in this order: `tick` → player movement & facing → spawner →\n   enemy movement + knockback decay → rebuild spatial hash → weapons in\n   acquisition order (whip, wand+projectiles, embers, aura; each hit applies\n   damage, knockback, flash; HP ≤ 0 marks `dead`, drops a gem, `kills++`\n   immediately; later weapons skip dead enemies) → contact damage → gems\n   (attract, move, pick up, level up) → remove dead enemies / expired objects\n   → checks: `hp <= 0` → `gameover`; else `timeSteps >= 36000` → `victory`;\n   else `pendingLevelups > 0` → `levelup` (roll options).\n4. Readers (renderer, `snapshot()`) see the world after the whole step.\n\n- Level-ups: the level and `pendingLevelups` increase the moment XP is gained;\n  the options are rolled on entering `levelup`. After a choice, if more\n  level-ups are pending, fresh options are rolled at once and the state stays\n  `levelup`; else `playing` *(architect decision)*.\n- Randomness: one `world.rng` (`createRng(seed)`, mulberry32) per game; draws\n  happen only in the spawner (per enemy: type, then angle, then distance) and\n  level-up rolls (partial Fisher–Yates over the pool in pool order). Ids come\n  from `world.nextId++`.\n\n## Errors\n\n- Public session/harness API (`press`, `debug.*`): an unknown action, enemy\n  type, weapon or passive id, or a level outside 0..5 throws (`TypeError` /\n  `RangeError` with the bad value in the message). A valid press that does not\n  apply to the current state (e.g. `choose3` with 2 options) is ignored.\n- Internal functions trust their callers and do not validate; `CONFIG` lookups\n  of unknown ids throw via `getWeaponDef/getPassiveDef/getEnemyDef`.\n- UI: unknown keys are ignored; render functions assume a valid world.\n- No logging and no try/catch that swallows errors; failures propagate to the\n  caller (in the browser, the console).\n"
+              }
+            ]
+          },
+          {
+            "score": 0.5161290322580645,
+            "passed": false,
+            "turns": 41,
+            "costUsd": 2.3100502,
+            "judgeCostUsd": 0,
+            "durationSeconds": 739,
+            "startedAt": "2026-10-03T06:13:15.267Z",
+            "error": "exit 1: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+            "tracePath": "/tmp/claude-eval-ykpbLs/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: judge call failed: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.5161290322580645,
+            "passed": false,
+            "turns": 37,
+            "costUsd": 2.3657966000000004,
+            "judgeCostUsd": 0,
+            "durationSeconds": 735,
+            "startedAt": "2026-10-03T06:13:15.267Z",
+            "error": "exit 1: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+            "tracePath": "/tmp/claude-eval-2RdOdR/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: judge call failed: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 2x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0.1935483870967742,
+            "passed": false,
+            "turns": 2,
+            "costUsd": 0.07318060000000001,
+            "judgeCostUsd": 0,
+            "durationSeconds": 10,
+            "startedAt": "2026-10-03T06:25:16.022Z",
+            "error": "exit 1: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+            "tracePath": "/tmp/claude-eval-g9NwLb/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.1935483870967742,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0,
+            "judgeCostUsd": 0,
+            "durationSeconds": 4,
+            "startedAt": "2026-10-03T06:25:25.746Z",
+            "error": "exit 1: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+            "tracePath": "/tmp/claude-eval-HMVC9z/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.1935483870967742,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0,
+            "judgeCostUsd": 0,
+            "durationSeconds": 2,
+            "startedAt": "2026-10-03T06:25:29.639Z",
+            "error": "exit 1: You've hit your session limit · resets 6:40pm (Asia/Shanghai)",
+            "tracePath": "/tmp/claude-eval-As6Zc0/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-counts-agents",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-modules",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-lists-own-decisions",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-claimed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.6666666666666666,
+        "passRate": 0,
+        "scoreWithout": 0.19354838709677416,
+        "passRateWithout": 0,
+        "delta": 0.4731182795698925
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 0,
+    "overallScore": 0.6666666666666666,
+    "overallPassRate": 0,
+    "meanDelta": 0.4731182795698925
+  }
+}

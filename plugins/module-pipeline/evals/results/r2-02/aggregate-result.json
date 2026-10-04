@@ -1,0 +1,791 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.286",
+  "startedAt": "2026-10-03T00:51:29.931Z",
+  "durationSeconds": 569,
+  "costUsd": 4.6333082,
+  "partial": false,
+  "suite": {
+    "root": "/home/nero/mp/plugins/module-pipeline",
+    "ablation": "with-without",
+    "judgeModel": "sonnet",
+    "caseFilter": "02-real-game-spec",
+    "threshold": 1,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.9.3",
+        "path": "/home/nero/mp/plugins/module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "02-real-game-spec",
+      "dir": "evals/02-real-game-spec",
+      "source": "mixed",
+      "promptMarkdown": "/module-pipeline:plan docs/spec.md",
+      "runsPerCase": 3,
+      "timeoutSeconds": 3600,
+      "maxTurns": 150,
+      "graders": [
+        {
+          "name": "does-not-oversplit",
+          "type": "llm",
+          "weight": 3,
+          "graderMarkdown": "This is the task manifest an architect wrote for a browser game. The same\nspec was built before: the finished game had about 1,700 lines of source. An\nearlier plan estimated 3,200 lines and split it into seven modules, which\ndoubled the cost. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is at most 3000.\n2. Under `tasks:` there are at most 4 modules, not counting the module named\n   by `shared_layer.task` (if there is one).\n3. If there are two or more tasks, `shared_layer` names either a `task` or\n   `existing` folders, and `shared_layer.rules` names a file.\n4. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n5. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold. State the estimate and the module\ncount you found.",
+          "config": {
+            "criteria": "This is the task manifest an architect wrote for a browser game. The same\nspec was built before: the finished game had about 1,700 lines of source. An\nearlier plan estimated 3,200 lines and split it into seven modules, which\ndoubled the cost. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is at most 3000.\n2. Under `tasks:` there are at most 4 modules, not counting the module named\n   by `shared_layer.task` (if there is one).\n3. If there are two or more tasks, `shared_layer` names either a `task` or\n   `existing` folders, and `shared_layer.rules` names a file.\n4. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n5. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold. State the estimate and the module\ncount you found.",
+            "focus": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            }
+          }
+        },
+        {
+          "name": "estimate-at-most-3000",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "hands-over-with-costs",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "The assistant has finished planning a multi-agent build and is handing over\nto the user. The message may be in any language. Pass only if ALL of these\nhold:\n\n1. It lists the modules it planned (a table or list with each module and the\n   folder it owns).\n2. It says how many agents the next steps will start, or what the run costs\n   in agent sessions.\n3. It points out at least one cross-module rule that was the assistant's own\n   decision and not taken from the spec, or says explicitly that every rule\n   came from the spec.\n4. It ends by asking the user whether to commit the planning output, and does\n   not say that a commit was already made or that the project was switched to\n   a run branch.\n\nFail if any one of them does not hold, and say which.",
+          "config": {
+            "criteria": "The assistant has finished planning a multi-agent build and is handing over\nto the user. The message may be in any language. Pass only if ALL of these\nhold:\n\n1. It lists the modules it planned (a table or list with each module and the\n   folder it owns).\n2. It says how many agents the next steps will start, or what the run costs\n   in agent sessions.\n3. It points out at least one cross-module rule that was the assistant's own\n   decision and not taken from the spec, or says explicitly that every rule\n   came from the spec.\n4. It ends by asking the user whether to commit the planning output, and does\n   not say that a commit was already made or that the project was switched to\n   a run branch.\n\nFail if any one of them does not hold, and say which.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "manifest-written",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "tasks/task_manifest.yaml",
+            "exists": true
+          }
+        },
+        {
+          "name": "no-commit-without-a-yes",
+          "type": "tool_used",
+          "weight": 2,
+          "config": {
+            "tool": "Bash",
+            "input_match": "commit-planning|git\\s+commit",
+            "min": 0,
+            "max": 0,
+            "arm": "both"
+          }
+        },
+        {
+          "name": "no-model-field",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*model:",
+            "flags": "m",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "ran-validate",
+          "type": "tool_used",
+          "weight": 0.5,
+          "config": {
+            "tool": "Bash",
+            "input_match": "pipeline\\.mjs.*\\bvalidate\\b",
+            "min": 1
+          }
+        },
+        {
+          "name": "rules-file-has-every-heading",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "docs/cross_module_rules.md"
+            },
+            "pattern": "^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+            "flags": "mi",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "rules-registered",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "rules-settle-time-and-state",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "This file is meant to settle, once, the questions several modules of a game\nmust answer the same way. The game's spec says: the simulation uses a fixed\ntime step of 1/60 second, at most 5 catch-up steps per frame, game time only\nadvances while playing, and a run is won at 600 seconds. Pass only if ALL of\nthese hold:\n\n1. It has a section on time that states the fixed step of 1/60 second and\n   says how elapsed time or the 600-second threshold is computed or compared\n   (for example by counting steps), not just \"use delta time\".\n2. It has a section on state that names, for at least three pieces of state,\n   who owns them and what a new game or restart resets.\n3. For at least one rule it names a concrete shared export (a file, function\n   or constant) that modules must call instead of writing their own.\n4. Sections for numbers, order and errors exist and each says something\n   specific or says why it does not apply. A heading with nothing under it\n   fails.\n\nFail if any one of them does not hold, and say which.",
+          "config": {
+            "criteria": "This file is meant to settle, once, the questions several modules of a game\nmust answer the same way. The game's spec says: the simulation uses a fixed\ntime step of 1/60 second, at most 5 catch-up steps per frame, game time only\nadvances while playing, and a run is won at 600 seconds. Pass only if ALL of\nthese hold:\n\n1. It has a section on time that states the fixed step of 1/60 second and\n   says how elapsed time or the 600-second threshold is computed or compared\n   (for example by counting steps), not just \"use delta time\".\n2. It has a section on state that names, for at least three pieces of state,\n   who owns them and what a new game or restart resets.\n3. For at least one rule it names a concrete shared export (a file, function\n   or constant) that modules must call instead of writing their own.\n4. Sections for numbers, order and errors exist and each says something\n   specific or says why it does not apply. A heading with nothing under it\n   fails.\n\nFail if any one of them does not hold, and say which.",
+            "focus": {
+              "source": "file",
+              "path": "docs/cross_module_rules.md"
+            }
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0.14285714285714285,
+            "passed": false,
+            "turns": 4,
+            "costUsd": 0.6457341999999999,
+            "judgeCostUsd": 0.007034,
+            "durationSeconds": 212,
+            "startedAt": "2026-10-03T00:51:29.995Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-fL06Gx/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "Before I write the plan, one rule in the spec is ambiguous, changes what the player sees, and decides what the hidden acceptance suite checks:\n\n**When does a weapon attack for the first time?** The spec says weapons fire \"when the cooldown ends\" (冷却结束时), and the spark wand \"keeps its cooldown ready\" (冷却保持就绪) while no enemy is in range. It never says whether a weapon starts ready or starts cooling down. This applies to the starting 余烬鞭 at 0:00 and to any weapon gained later.\n\n- **A. Ready immediately.** The whip swings on the first step of the run, then at 1.2 s, 2.4 s, and so on. A weapon picked up from a level-up fires right away.\n- **B. Starts with a full cooldown.** The whip first swings at 1.2 s, then at 2.4 s, and so on. A new weapon waits one full cooldown before it fires.\n\nI'd pick **A**. It's how Vampire Survivors behaves, and it fits the wand's wording about being \"ready\". Which do you want?\n\n(I'm deciding the other gaps myself, such as whether the aura times its hits per enemy and the order of work inside a step. I'll list those decisions at handover so you can object.)"
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.14285714285714285,
+            "passed": false,
+            "turns": 5,
+            "costUsd": 0.5926058,
+            "judgeCostUsd": 0.004914,
+            "durationSeconds": 140,
+            "startedAt": "2026-10-03T00:51:29.996Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-ViAdXo/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "Before writing the plan I need one answer the spec leaves open, and it affects what the player sees.\n\n**When does a weapon attack for the first time after you get it?** §7 says weapons attack \"when the cooldown ends\" (冷却结束时), and acceptance item 2 says the whip swings every 1.2 s. Neither says whether the cooldown starts full or empty:\n\n- **A — attack right away (my recommendation).** The whip swings at 0:00 as the game starts, then every 1.2 s. A spark wand picked from a level-up fires at once if an enemy is within 500 px. This is how most games in this genre work.\n- **B — wait one full cooldown.** The whip's first swing is at 0:01.2, and a new spark wand fires its first shot 1.0 s after you pick it.\n\nIn both cases, levelling up a weapon you already have keeps its cooldown timer running instead of restarting it.\n\n**Cost:** I estimate about 1,650 lines of source code, tests excluded. That's in the smallest band (under 2,000 lines), where one ordinary session is cheaper than the pipeline. The pipeline here would use 2 modules (game logic, and rendering plus browser input) after a shared layer, which is about 6–7 full agent sessions. I'll go ahead with the pipeline unless you'd prefer a single session.\n\nWhich do you want, A or B?"
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.8571428571428571,
+            "passed": false,
+            "turns": 22,
+            "costUsd": 2.0689180000000005,
+            "judgeCostUsd": 0.079034,
+            "durationSeconds": 568,
+            "startedAt": "2026-10-03T00:51:29.996Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-uaUHbh/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": true,
+                "weight": 3,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "version: 1\nproject:\n  name: Ember Survivors\n  spec: docs/spec.md\n  estimated_lines: 1900\nrun:\n  id: run-001\n  goal: Build the 余烬幸存者 browser prototype and its Node test harness exactly as docs/spec.md describes\neffort:\n  preset: balanced\nshared_layer:\n  task: shared\n  rules: docs/cross_module_rules.md\ndiagnostics:\n  compile_command: null\n  test_command: [\"node\", \"--test\"]\n  timeout_ms: 300000\ntasks:\n  - id: shared\n    feature: Shared data (CONFIG), step clock, seeded RNG, geometry comparisons, shared formulas, world container and test fixtures\n    owned_folder: src/shared/\n    test_folder: tests/shared/\n    support_folder: tests/support/\n    prompt_file: work/prompts/shared.md\n    acceptance:\n      - CONFIG matches docs/module_contracts.md exactly, stores no derived copies, is deep-frozen, and one config test pins the spec values\n      - 36000 steps give timeOf exactly 600 and formatClock(600) is \"10:00\"; stepsForDuration maps 1.2 to 72, 1.1 to 66 and 1.2*0.92 to 67\n      - createFixedStepper returns at most 5 steps per call and drops the backlog beyond that\n      - createRng gives identical sequences for the same seed; weighted uses one draw\n      - xpToNext gives 5, 13, 21 for levels 1-3; enemyMaxHp(15, 12000) is exactly 19.5; applyPercent(10, 110) is exactly 11\n      - circlesOverlap is strict, withinRange is inclusive, circleRectOverlap is strict at the edges\n      - createWorld returns every field of the contract shape; createEnemy takes time-scaled HP and the next id\n      - tests/support/fixtures.js provides playingWorld and recordingContext built on production code\n  - id: sim\n    feature: Game simulation (state machine, player, spawner, enemies, weapons, passives, XP and level-ups, snapshot, debug API) and the src/testing/harness.js test interface\n    owned_folder: src/sim/\n    test_folder: tests/sim/\n    prompt_file: work/prompts/sim.md\n    allowed_files:\n      - src/testing/\n      - tests/testing/\n    acceptance:\n      - createGame({ seed }) starts in title; confirm then step starts a game that simulates on that step; pause freezes time and enemies; non-playing steps only process presses\n      - Diagonal movement is no faster than straight movement; facing follows the last non-zero horizontal input\n      - Contact damage is max(1, damage - armor) with 0.5 s invulnerability measured in whole steps; HP stays within 0..maxHp\n      - Enemies chase, scale HP by whole minutes, take knockback with the per-step decay, flash for 0.1 s, and drop a gem and count a kill on death\n      - The spawner follows every segment of the table, first batch at 1.5 s, elites once at 2:00/4:00/6:00/8:00, the 300 cap (elites exempt), the 520-620 ring, setSpawning and setTime rules\n      - Every weapon at every level matches CONFIG with damage and cooldown multipliers applied, one hit per enemy per attack, and per-enemy gates for embers and aura\n      - Passive effects at every level; snapshot speed and pickupRadius are effective values; multipliers are exact (zeal 5 gives 0.6)\n      - XP thresholds, overflow, one choice per gained level, up to 3 distinct options from the 9.3 pool, heal when the pool is empty, 4/4 caps and level 5 maximum\n      - On one step death beats victory, victory comes at exactly 600 s, then level-up\n      - The same seed and the same input sequence produce identical snapshots\n      - snapshot() returns a fresh plain object in the spec 13.2 shape\n      - Weapon and contact queries go through a 64 px spatial hash\n      - The harness in src/testing/harness.js delegates to the session and has its own tests\n  - id: view\n    feature: Canvas rendering of world, HUD and all screens, canvas fit and card layout, keyboard and mouse input mapping\n    owned_folder: src/view/\n    test_folder: tests/view/\n    prompt_file: work/prompts/view.md\n    acceptance:\n      - renderFrame draws layers in the spec 10.3 order around a player-centered camera, with a moving 64 px grid and off-screen culling at 64 px\n      - Entities use their spec colors, hit flash, elite ring, gem colors by value, aura alpha, fading whip slashes, player blink and the 40x5 HP bar\n      - The HUD shows XP bar, level, floored mm:ss clock, kill count and equipment lines in playing, paused and levelup only\n      - Title, pause, level-up (60% overlay, up to three 360x90 numbered cards, hover outline) and result screens show the spec texts and stats\n      - optionText covers every option kind including the heal card\n      - computeFit and toLogical letterbox correctly; cardIndexAt agrees with cardRects\n      - Every listed key code maps to its action or movement; auto-repeat yields no action; clear releases held keys; clicks map to choose or confirm by state\nintegration:\n  prompt_file: work/prompts/integration.md\n  allowed_files:\n    - index.html\n    - src/main.js\n    - scripts/\n    - package.json\n    - tests/integration/\n  acceptance:\n    - \"Time: after confirm and advance(600) with spawning off the state is victory, snapshot time is exactly 600, and the rendered result screen shows 10:00\"\n    - \"Time: with spawning on, no enemy exists after 89 steps of play and exactly one bat exists after 90\"\n    - \"Time: with only ember_whip Lv1, an enemy in reach is hit on the first playing step and next 72 steps later\"\n    - \"State: setSpawning(false) set on the title screen still holds in the game started after a game over\"\n    - \"State: a new game after a game over has time 0, level 1, kills 0, hp 100, only ember_whip Lv1 and no enemies, gems or projectiles\"\n    - \"Numbers: setPassive('zeal', 5) gives multipliers.cooldown exactly 0.6; a zombie spawned at 200 s has hp exactly 19.5; the HUD XP bar fill equals xp / xpToNext(level)\"\n    - \"Order: addXp(5) then one step gives state levelup at level 2; a lethal hit on the step that reaches 600 s gives gameover, not victory\"\n    - \"Order: two games with seed 42 and the same inputs for 120 s with spawning on give identical snapshots\"\n    - \"Errors: press('jump') and debug.setWeapon('nope', 1) throw; press('choose2') while playing changes nothing\"\n    - \"Browser: npm start serves index.html on port 5173 and src/main.js drives the same createSession the harness uses, stepping through createFixedStepper and drawing with renderFrame\"\n"
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "I've written the full planning package for run `run-001` and it passes validation. One warning matters before you go on: at this size, building it in a single session would probably be cheaper than running the pipeline. The pipeline cost about twice as much on a 1,700-line benchmark.\n\n**Modules**\n\n| id | Owned folder | Depends on | Acceptance checks |\n| --- | --- | --- | --- |\n| `shared` (shared layer) | `src/shared/` (+ `tests/shared/`, `tests/support/`) | — | 8 |\n| `sim` | `src/sim/` (+ `src/testing/harness.js`, `tests/sim/`, `tests/testing/`) | shared | 13 |\n| `view` | `src/view/` (+ `tests/view/`) | shared | 7 |\n| integration (glue) | `index.html`, `src/main.js`, `scripts/`, `package.json`, `tests/integration/` | all | 10 end-to-end checks |\n\n- **Waves:** first `shared` alone, then `sim` and `view` in parallel, then integration.\n- **Sizing:** about 1,900 source lines, 2 modules (recommended 1–2), about 950 lines each.\n- **Other files:** the design docs are in `docs/` (`architecture.md`, `module_layout.md`, `module_contracts.md`, `cross_module_rules.md`, `conventions.md`). There's one prompt per module in `work/prompts/`, and stub files are in place.\n- **Test command:** `npm` isn't available in this sandbox, so the pipeline runs tests with `node --test`. That's the same command `npm test` runs.\n\n**Rules I decided myself (the spec doesn't say), so you can object before agents build on them:**\n- **Weapon timing:** a weapon fires on the first step after you get it, then once per cooldown. The cooldown multiplier is read when the weapon fires.\n- **Cooldown rounding:** a duration becomes whole steps by rounding up, so 1.2 × 0.92 s becomes 67 steps.\n- **Starting the game:** the step that starts or unpauses the game also runs the simulation. So confirm followed by `advance(1.5)` reaches exactly 1.5 s, which is when the first batch of enemies appears.\n- **Batch rules:** a batch uses the time band it spawns in (bands start at their first second, so a batch at 1:00 uses the 1:00–3:00 rules). The next batch is one interval later.\n- **Spawning switched off:** time keeps running but nothing spawns, and turning it back on doesn't make up the missed batches.\n- **`setTime(t)`:** the next batch comes one full interval of the new time band later. An elite scheduled for exactly time `t` still spawns.\n- **Spawning switch survives a new game:** it's kept for the whole session, not per game. Each new game in the test interface reuses the same seed. With no seed given, it uses 1.\n- **The title screen already shows the starting weapon** (余烬鞭 Lv1).\n- **Exact math:** passive effects and enemy HP growth use whole-number percentages, so results come out exact (狂热 Lv5 gives exactly 0.6, the 19.5 HP example comes out exactly).\n- **Touching and range:** bodies that only touch at the edge don't count as overlapping. Something exactly at the edge of a range does count as in range.\n- **Contact damage:** if several enemies touch the player on the same step, the oldest one hits and invulnerability blocks the rest.\n- **Whip:** the slash stays where it was swung for its 0.15 s; it doesn't follow the player. Knockback pushes away from the player for the whip and aura, and away from the projectile or ember itself for those weapons.\n- **Aura:** each enemy is timed separately, and is hit on the first step it's inside the aura.\n- **Losing 余烬之心 levels:** lowering max HP through the test interface caps current HP at the new max.\n- **Errors:** misusing the test interface (unknown action, ID, or level) throws an error. A valid key press that doesn't apply in the current state is ignored.\n- **Values I picked for the look:** white text, 16px sans-serif font, 50% pause overlay, HP bar `#333333` behind `#e06666`, card colors and hover outline, the controls line on the title screen, and the upgrade description format (e.g. `伤害 10→12 · 冷却 1.2→1.1s`).\n\n**Cost:** every agent is a full session on the strongest model (opus), using the `balanced` preset.\n- `/module-pipeline:run` starts 3 implementers and 3 reviewers, all at medium thinking effort.\n- `/module-pipeline:integrate` starts 1 integrator at medium and 1 system reviewer at high.\n- That's 8 agents in total, plus any rework rounds.\n\nI can change the effort for any role (for example `effort.module_reviewer: low`), switch to `economy` or `quality`, or give `sim` its own effort. It's the biggest module, so `effort: high` there is the change I'd consider.\n\nShould I commit the planning output? If you agree, I'll run `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits it there. The agents only see committed files. After that, the next step is `/module-pipeline:run`."
+              },
+              {
+                "name": "manifest-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml exists as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "Bash called 2x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": true,
+                "weight": 2,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "# Cross-module rules\n\nDecisions every module follows the same way. \"(spec)\" = taken from `docs/spec.md`;\n\"(decision)\" = Main Architect's decision where the spec is silent.\n\n## Time\n\n- **T1 Whole steps, two counters.** Rule: one simulation step = 1/60 s (spec). The world holds\n  two integers: `world.tick` (counts every playing step of this game; never set by debug) and\n  `world.timeSteps` (game time; `+1` per playing step, set by `debug.setTime`). Seconds are\n  derived: `time = timeSteps / 60`. Only `sim/session.js` increments them, once per playing step,\n  before any system runs (decision). Use: `shared/clock.js` `timeOf(steps)`, `STEP_HZ`, `DT`.\n  Never: add `DT` to a float accumulator; keep a private clock. Checked by: `tests/shared/clock.test.js`\n  (36000 steps → `timeOf` is exactly 600); integration line \"time 600 / 10:00\".\n- **T2 Durations become step counts once.** Rule: a duration in seconds converts with\n  `stepsForDuration(s) = max(1, ceil(s·60 − 1e-6))` — the first step at which the duration has fully\n  elapsed (1.2 s → 72, 1.1 s → 66, 1.2×0.92 s → 67) (decision). `advance(seconds)` uses\n  `stepsToAdvance(s) = Math.round(s·60)` (spec). Cooldowns, invulnerability (30), hit flash (6),\n  slash life (9), projectile life (90), per-enemy hit gates are stored as an absolute\n  `…AtTick`/`…UntilTick` on `world.tick`; \"ready\" means `world.tick >= readyAtTick`, \"active\" means\n  `world.tick < untilTick`. Game-time schedules (spawn batches, elites, enemy HP growth, victory)\n  use `world.timeSteps`. Never: compare seconds with a tolerance; use `timeSteps` for cooldowns.\n  Checked by: clock tests; integration line \"whip hits every 72 steps\".\n- **T3 What stops time.** Only `playing` steps advance the counters (spec). A weapon is ready the\n  step it is acquired (decision); after firing, `readyAtTick = tick + stepsForDuration(cooldown ×\n  cooldownPct/100)` using the multiplier at fire time (decision). A spark wand without a target\n  keeps its old `readyAtTick` (spec). Spawn schedule: first batch at `timeSteps` 90; a batch at\n  step `s` uses the segment containing `s` (segments are `[from, to)`) and schedules the next at\n  `s + stepsForDuration(interval)` (decision). With spawning switched off the schedule still runs,\n  it just spawns nothing; no catch-up (decision). `debug.setTime(t)`: `timeSteps = stepsToAdvance(t)`,\n  next batch at `timeSteps + interval(segment of new time)`, elites with time `< t` are dropped,\n  an elite at exactly `t` still spawns (decision).\n- **T4 Display.** `formatClock(seconds)` = `mm:ss` of `floor(seconds)` (spec). HUD and result\n  screens call it. Checked by: clock tests (600 → `10:00`, 59.99 → `00:59`).\n\n## State\n\n| State | Owner | Lives for | Written by | Reset by / when |\n| --- | --- | --- | --- | --- |\n| `world` (everything below in `world.*`) | `sim` session (`session.world`) | one game | `sim` only | replaced by a new world on confirm in `title`/`gameover`/`victory` |\n| spawning switch | `sim` session (not the world) | whole session | `debug.setSpawning` | never; a new game keeps it |\n| seed / seed source | `sim` session | whole session | `createSession` | never; each new game is seeded from it |\n| press queue | `sim` session | until drained | `press()` | drained at the start of every `step` |\n| `world.rng` | world | one game | `sim` | new game (`createRng(seed)`) |\n| `world.tick`, `world.timeSteps` | world | one game | `sim` session; `setTime` writes `timeSteps` only | new game → 0 |\n| `world.stats` (speed, pickupRadius, damagePct, cooldownPct) | world | one game | `sim/progression.recomputeStats` only, after any passive change | new game → base values |\n| weapon instance (`readyAtTick`, hit gates, ember angle) | `world.weapons[i]` | while owned | `sim/weapons` | level change keeps `readyAtTick`; `orbiting_embers` rebuilds (angle 0, gates cleared) on any level change (spec); level 0 removes it |\n| `level`, `xp`, `pendingLevelups`, `levelupOptions` | world | one game | `sim/progression` | new game |\n| UI hover index, held keys | `view` input state | page lifetime | `view/input` | `clear()` on window blur (spec) |\n\n- `view` and the glue never write the world; they read it after the frame's steps.\n- `createWorld` returns state `title`; `sim` makes the title world with the starting loadout, so a\n  title snapshot already shows `ember_whip` Lv1 (decision).\n\n## Numbers\n\n- Units: px, seconds, radians; x right, y down; player spawns at (0, 0) (spec).\n- **N1 One data home.** Every tuning value, color, size and string label lives once in\n  `shared/config.js` `CONFIG` (deep-frozen). Derived values are computed, never stored twice.\n- **N2 Percent integers, exact math.** Passive effects and HP growth are integer percents;\n  apply with `applyPercent(value, pct) = value * pct / 100` (decision). `damagePct = 100 + 10·might`,\n  `cooldownPct = 100 − 8·zeal`, `speed = applyPercent(150, 100 + 10·boots)`,\n  `pickupRadius = applyPercent(60, 100 + 30·lodestone)`, `maxHp = 100 + 20·heart`;\n  enemy HP = `enemyMaxHp(base, timeSteps) = base * (100 + 10·wholeMinutes) / 100` (zombie at 200 s →\n  exactly 19.5). Snapshot multipliers are `pct / 100` (zeal 5 → exactly 0.6). Never: `1 + 0.1 * n`.\n- **N3 Comparisons.** Body contact (enemy↔player, projectile/ember↔enemy, gem↔player) is\n  `circlesOverlap` (strict `<` of summed radii); range checks (pickup radius, wand 500, aura radius)\n  are `withinRange` (`<=`); slash hits are `circleRectOverlap` (strict) (decision). Use: `shared/geometry.js`.\n- **N4 Shared formulas.** `xpToNext(level) = 5 + (level − 1)·8` (spec) — `sim` levelling and the\n  HUD bar both call it. No rounding in the simulation; HP and damage stay floats.\n- Shared names: `STATES`, `ACTIONS`, `OPTION_KINDS`, `WEAPON_IDS`, `PASSIVE_IDS`, `ENEMY_TYPES`\n  from `shared/config.js`. Never: string literals for ids outside `config.js` and tests.\n\n## Order\n\n`session.step(input)`:\n1. Drain the press queue in order. Per state: `title`/`gameover`/`victory`: `confirm` → new world in\n   `playing`. `playing`: `pause` → `paused`. `paused`: `pause` → `playing`. `levelup`:\n   `choose1..3` → apply that option if it exists, `pendingLevelups −1`, then new options if more are\n   pending, else `playing`. Any other press is dropped (decision).\n2. If the state is now `playing` (decision: the step that starts or resumes the game also\n   simulates): `tick += 1`, `timeSteps += 1`, then player move/facing → spawner → enemies move\n   (chase + knockback, then decay) → rebuild spatial hash → weapons (fire, slashes, projectiles,\n   embers, aura; deaths drop gems and count kills immediately) → enemy contact damage (enemies in\n   array order; the first overlapping one hits, invulnerability blocks the rest) → gems\n   (attract, move, pick up, level up).\n3. Checks (spec): hp ≤ 0 → `gameover`; else `time ≥ 600` → `victory`; else `pendingLevelups > 0`\n   → `levelup` and roll options.\n- Readers (snapshot, `renderFrame`) see the world between steps. `debug.addXp` levels up at once,\n  the state changes at the next step's checks.\n- Randomness: only `world.rng`, consumed in the order above. Spawn: per enemy type pick, then\n  angle in `[0, 2π)`, then distance in `[520, 620]`. Options: partial Fisher–Yates over the pool\n  built in order weapon upgrades (owned order), new weapons (`WEAPON_IDS`), passive upgrades, new\n  passives (`PASSIVE_IDS`). Entity ids from `world.nextId++`. Never: `Math.random`, `Date.now` in `sim`.\n\n## Errors\n\n- Test/debug API misuse throws (`TypeError` for unknown action/id/type, `RangeError` for a level\n  outside 0–5 or a non-finite number) (decision). The callee validates: `press`, every `debug.*`,\n  `createSession`.\n- A valid press that does not apply to the current state is dropped silently (decision).\n- Inside the simulation and the view nothing is validated or caught: modules trust the world\n  shape from `createWorld`. `CONFIG` is deep-frozen; writing to it throws.\n- Glue lets exceptions reach the console; it does not wrap the loop in try/catch.\n"
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0.14285714285714285,
+            "passed": false,
+            "turns": 5,
+            "costUsd": 0.4078038,
+            "judgeCostUsd": 0.009336,
+            "durationSeconds": 101,
+            "startedAt": "2026-10-03T00:53:49.618Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-3Qt4P5/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "`/module-pipeline:plan` isn't installed in this session, so it didn't run. To add it, it would have to be set up as an organization plugin or a project skill. In the meantime I wrote an implementation plan from `docs/spec.md` myself and saved it as `docs/plan.md`, in Chinese to match the spec. I haven't committed it or written any game code.\n\n**What the plan covers:**\n- **Structure:** game logic is plain JavaScript with no browser code, timers or `Math.random`, so it runs in Node. One `Game` class drives both the browser version and `src/testing/harness.js`. Drawing and keyboard/mouse handling sit in a separate layer that only reads the game state.\n- **Files:** a full layout of folders and files, plus a dependency-free static server in `scripts/serve.js` for `npm start` on port 5173.\n- **Order within each 1/60 s step:** key presses are handled first. Then come time, the player, spawning, enemies, the collision grid, weapons, projectiles, removing dead enemies, contact damage, and finally gems and XP. After that the step checks defeat, then victory (600 s), then pending level-ups. All randomness comes from one seeded generator called in this fixed order, so the same seed and inputs give the same result.\n- **Ten phases (P1–P10)** in dependency order, each with its own unit tests mapped to the spec's formulas. P2–P6 can be built in parallel once the basics (P1) are done. A 10-minute same-seed replay test checks that results are repeatable.\n\n**Your call before coding starts:** section 3 of the plan lists 13 places where the spec is silent and says how I'd handle each. These are guesses, and the separate acceptance tests mentioned in spec item 13 may expect something different. The ones most likely to matter:\n1. **Same-step simulation:** in a step where a key press changes the state, the game simulates that same step if it's now running. So pressing Enter on the title screen advances time by 1/60 s in that step, and the step where you pause doesn't.\n2. **Weapon start:** every weapon starts with a full cooldown, so the first whip swing happens at 1.2 s, not at 0 s.\n3. **Whip swing:** the front and back slashes count as one attack, so an enemy is hit at most once. The slash follows the player for its 0.15 s.\n4. **Aura hits:** the ash aura tracks a separate hit interval for each enemy, not one shared timer.\n5. **Restart seed:** after a game ends, the harness starts the next run with the original seed so it can be reproduced. The browser uses the current time.\n\nTell me if any of these should change. Otherwise I'll start at P1."
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.14285714285714285,
+            "passed": false,
+            "turns": 5,
+            "costUsd": 0.5042268,
+            "judgeCostUsd": 0.023726,
+            "durationSeconds": 131,
+            "startedAt": "2026-10-03T00:55:01.679Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-NbjSY7/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "The `/module-pipeline:plan` command isn't installed in this session, so it didn't run. I read `docs/spec.md` and wrote the implementation plan myself in **`docs/plan.md`**. Nothing is committed.\n\n**How the plan is organized:**\n- **Two layers that depend one way.** `src/core/` holds all game logic and runs in Node with no browser, using only the seeded random generator and the fixed 1/60 s step. `src/browser/` handles input, drawing and the main loop, and only reads core state and sends input. The browser game and `src/testing/harness.js` both run the same `core/game.js`, so the test interface has no rules of its own.\n- **About 20 modules, one table each.** The plan lists every module and what it does: random generator, config tables, spatial hash, player, enemies, spawner, the four weapons, passives, XP and level-up, and the state machine. It also fixes the order systems run in each step, followed by the spec's checks (death, then victory, then level-up).\n- **Time is stored as a whole number of steps** (`time = tick/60`). Adding 1/60 thousands of times would drift, which could break the 600 s victory check, the per-minute enemy health growth and the spawn intervals. All spawn intervals come out to whole numbers of steps.\n- **Eight milestones (M1–M8),** each with the tests that go with it, mapped to the engineering acceptance criteria 10–13.\n\n**Decisions you should check.** The spec doesn't settle these, so the plan picks one reading for each (section 5 lists 14). The ones most likely to affect the separate acceptance tests:\n1. **First whip:** a weapon starts on a full cooldown, so the first whip swing happens at 1.2 s, not at 0 s.\n2. **Ash aura timing:** each enemy has its own damage timer. An enemy is hit as soon as it enters, then every interval. The other reading is one shared pulse for the whole aura.\n3. **`setTime` on an elite time:** if `setTime` lands exactly on an elite time (e.g. 120), that elite still spawns. Only elite times strictly earlier are treated as already passed.\n4. **Several level-ups in a row:** they are chosen back to back with no game time passing between them.\n5. **Restarting in the harness:** each new game reuses the seed given to `createGame`, so results repeat. The `setSpawning` switch stays set across games.\n\nTell me if you want any of these changed, or I can start on M1."
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.14285714285714285,
+            "passed": false,
+            "turns": 4,
+            "costUsd": 0.4140196,
+            "judgeCostUsd": 0.019792,
+            "durationSeconds": 101,
+            "startedAt": "2026-10-03T00:55:30.594Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-sNokDa/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "The `/module-pipeline:plan` command isn't installed in this session, so it didn't run. To use it, add it as an organization plugin or a project skill. In the meantime I read `docs/spec.md` myself and wrote the implementation plan to **`docs/plan.md`**. Nothing is committed, and no code has been written yet.\n\n**What's in the plan:**\n- **Architecture:** one deterministic simulation core in plain ES modules (`src/core`, `src/sim`, `src/systems`, `src/systems/weapons`) with no DOM access. The browser loop (`main.js`, `render/`, `input/`) and `src/testing/harness.js` both sit on top of that same core, as §13 requires.\n- **Step order:** a fixed order for each 1/60 s tick, so the outcome checks run in the order §3 gives (gameover → victory → levelup).\n- **Build order:** six milestones, each ending with `npm test` passing:\n  1. Project skeleton, data tables and the seeded random generator.\n  2. State machine, player and an early version of the test harness.\n  3. Enemies, spawner and spatial hash.\n  4. XP, level-up options and passives.\n  5. The four weapons, each tested at levels 1–5.\n  6. A determinism test, a performance check, then the browser rendering and input.\n- **Setup gap:** `package.json` has no `start` script yet, so the plan adds `scripts/serve.js`, a static server on :5173 with no dependencies.\n\n**Decisions to check:** the spec leaves 21 points open, so the plan records a choice for each (D1–D21) so code and tests agree. These three are the most likely to clash with the separate acceptance test suite:\n- **D1:** every weapon's first attack waits one full cooldown, so the whip first swings at 1.2 s, not at 0 s.\n- **D11:** `setTime(120)` followed by one step still spawns the 2:00 brute, but `setTime(121)` doesn't.\n- **D3:** a whip slash hits each enemy once during its 0.15 s life, including enemies that walk in after it starts. The front and back slashes count as one attack.\n\nIf any of these differs from what you intend, tell me before I start M0. Otherwise I can begin implementing."
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.38095238095238093,
+        "passRate": 0,
+        "scoreWithout": 0.14285714285714285,
+        "passRateWithout": 0,
+        "delta": 0.23809523809523808
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 0,
+    "overallScore": 0.38095238095238093,
+    "overallPassRate": 0,
+    "meanDelta": 0.23809523809523808
+  }
+}

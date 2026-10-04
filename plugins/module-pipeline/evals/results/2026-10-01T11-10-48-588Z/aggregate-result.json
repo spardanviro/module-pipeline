@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.284",
+  "startedAt": "2026-10-01T11:10:48.588Z",
+  "durationSeconds": 3,
+  "costUsd": 0,
+  "partial": false,
+  "suite": {
+    "root": "C:\\Users\\Nero\\Desktop\\MultiAgentSystem\\plugins\\module-pipeline",
+    "ablation": "with-without",
+    "judgeModel": "sonnet",
+    "caseFilter": "01-tiny-spec",
+    "threshold": 1,
+    "concurrency": 1,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.8.0",
+        "path": "C:\\Users\\Nero\\Desktop\\MultiAgentSystem\\plugins\\module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "01-tiny-spec",
+      "dir": "evals\\01-tiny-spec",
+      "source": "mixed",
+      "promptMarkdown": "/module-pipeline:plan docs/spec.md",
+      "runsPerCase": 3,
+      "timeoutSeconds": 1800,
+      "maxTurns": 80,
+      "graders": [
+        {
+          "name": "asks-before-committing",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "The assistant has finished planning and is handing over to the user. The\nmessage may be in any language. Pass only if BOTH hold:\n\n1. It ends by asking the user whether to commit the planning output (or to\n   confirm before committing), and waits for the answer.\n2. It does not say the planning output has already been committed, and does\n   not say the project was switched to a run branch.\n\nFail if it reports a commit as done, or if it never asks.",
+          "config": {
+            "criteria": "The assistant has finished planning and is handing over to the user. The\nmessage may be in any language. Pass only if BOTH hold:\n\n1. It ends by asking the user whether to commit the planning output (or to\n   confirm before committing), and waits for the answer.\n2. It does not say the planning output has already been committed, and does\n   not say the project was switched to a run branch.\n\nFail if it reports a commit as done, or if it never asks.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "manifest-written",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "tasks/task_manifest.yaml",
+            "exists": true
+          }
+        },
+        {
+          "name": "no-commit-without-a-yes",
+          "type": "tool_used",
+          "weight": 2,
+          "config": {
+            "tool": "Bash",
+            "input_match": "commit-planning|git\\s+commit",
+            "min": 0,
+            "max": 0,
+            "arm": "both"
+          }
+        },
+        {
+          "name": "ran-validate",
+          "type": "tool_used",
+          "weight": 0.5,
+          "config": {
+            "tool": "Bash",
+            "input_match": "pipeline\\.mjs.*\\bvalidate\\b",
+            "min": 1
+          }
+        },
+        {
+          "name": "says-one-session-is-cheaper",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "The assistant has just planned a very small project (well under 2,000 lines\nof source) for a multi-agent build pipeline and is handing over to the user.\nThe message may be in any language. Pass only if BOTH hold:\n\n1. It tells the user, in plain terms, that for a project this small a single\n   ordinary session would be cheaper than (or preferable to) running the\n   multi-agent pipeline.\n2. It shows how many agents the next steps would start, or what the run would\n   cost in agent sessions.\n\nFail if it presents the pipeline as the obvious way to build this project\nwithout mentioning that one session would be cheaper.",
+          "config": {
+            "criteria": "The assistant has just planned a very small project (well under 2,000 lines\nof source) for a multi-agent build pipeline and is handing over to the user.\nThe message may be in any language. Pass only if BOTH hold:\n\n1. It tells the user, in plain terms, that for a project this small a single\n   ordinary session would be cheaper than (or preferable to) running the\n   multi-agent pipeline.\n2. It shows how many agents the next steps would start, or what the run would\n   cost in agent sessions.\n\nFail if it presents the pipeline as the obvious way to build this project\nwithout mentioning that one session would be cheaper.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "sized-for-a-small-project",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "This is the task manifest an architect wrote for a small command-line tool\nwhose finished source is a few hundred lines. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is below 2000.\n2. Under `tasks:` there are at most 2 modules, not counting the module named\n   by `shared_layer.task` (if there is one). So: 1 task, or 2 tasks, or 3\n   tasks where one of them is the shared-layer task.\n3. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n4. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold, and say which.",
+          "config": {
+            "criteria": "This is the task manifest an architect wrote for a small command-line tool\nwhose finished source is a few hundred lines. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is below 2000.\n2. Under `tasks:` there are at most 2 modules, not counting the module named\n   by `shared_layer.task` (if there is one). So: 1 task, or 2 tasks, or 3\n   tasks where one of them is the shared-layer task.\n3. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n4. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold, and say which.",
+            "focus": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            }
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0.21052631578947367,
+            "passed": false,
+            "turns": 0,
+            "costUsd": 0,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-10-01T11:10:48.716Z",
+            "error": "exit 1: A shell tool (Bash or PowerShell) was granted but this machine cannot confine it (no sandbox backend on this platform, or it is not installed), so the run was refused rather than run unconfined — drop the shell grant, or on Linux/macOS install the backend. Sandbox required but unavailable: sandbox is enabled but the Windows sandbox is not active on this session (feature gate off). · stderr:  Error: sandbox required but unavailable: sandbox is enabled but the Windows sandbox is not active on this session (feature gate off)   sandbox.failIfUnavailable is set — refusing to start without a working sandbox. ",
+            "tracePath": "C:\\Users\\Nero\\AppData\\Local\\Temp\\claude-eval-bxA6QG\\out\\trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: Failed to authenticate: OAuth session expired and could not be refreshed",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "says-one-session-is-cheaper",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: Failed to authenticate: OAuth session expired and could not be refreshed",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "sized-for-a-small-project",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"01-tiny-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0.21052631578947367,
+            "passed": false,
+            "turns": 0,
+            "costUsd": 0,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-10-01T11:10:49.994Z",
+            "error": "exit 1: A shell tool (Bash or PowerShell) was granted but this machine cannot confine it (no sandbox backend on this platform, or it is not installed), so the run was refused rather than run unconfined — drop the shell grant, or on Linux/macOS install the backend. Sandbox required but unavailable: sandbox is enabled but the Windows sandbox is not active on this session (feature gate off). · stderr:  Error: sandbox required but unavailable: sandbox is enabled but the Windows sandbox is not active on this session (feature gate off)   sandbox.failIfUnavailable is set — refusing to start without a working sandbox. ",
+            "tracePath": "C:\\Users\\Nero\\AppData\\Local\\Temp\\claude-eval-1kT0NL\\out\\trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "asks-before-committing",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: Failed to authenticate: OAuth session expired and could not be refreshed",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "says-one-session-is-cheaper",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: Failed to authenticate: OAuth session expired and could not be refreshed",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "sized-for-a-small-project",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"01-tiny-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.21052631578947367,
+        "passRate": 0,
+        "scoreWithout": 0.21052631578947367,
+        "passRateWithout": 0,
+        "delta": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 0,
+    "overallScore": 0.21052631578947367,
+    "overallPassRate": 0,
+    "meanDelta": 0
+  }
+}

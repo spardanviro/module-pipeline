@@ -1,0 +1,46 @@
+I've written the plan for `docs/spec.md` (run `run-001`). The manifest passes validation, with one warning: at this size, one session would be cheaper than the pipeline (more on that below). Nothing is committed yet.
+
+## Tasks
+
+| id | Owned folder | Systems or glue modules | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| `lib` | `src/lib/` (tests in `test/lib/`) | `data` (settings, text), `shared` (normalize, errors), `words`, `wordlist`, `args`, `output` | – | 13 |
+| integration | `src/app/`, `bin/`, `test/app/` | `load_inputs.js`, `run.js` (sets the order of work), `bin/tally.js` | `lib` | 15 |
+
+- **Waves:** `[lib]`, then integration.
+- **Sizing:** about 340 source lines in 1 task; the recommended range is 1–2.
+- **Architecture:** 6 systems (counted with the data layer and shared helpers) and 1 glue module per the validator; the glue is 24% of the estimate.
+- **Shared layer:** with only one task there is no separate shared-layer task. The data layer and shared helpers sit in `src/lib/data/` and `src/lib/shared/`, built by the `lib` agent. The manifest names only the rules file, `docs/cross_module_rules.md`.
+- **Tests:** everything goes through an injected `io` object, so tests never touch the real file system.
+
+## Gaps I decided (please object to any of these)
+
+Things users will notice first:
+1. **Help text wording.** I wrote it; it's in `src/lib/data/text.js`. Its defaults and ranges are filled in from the options table, not retyped.
+2. **Option names in error messages are shown as the user typed them.** `-n 0` gives `tally: invalid value for -n`, and `--top=0` gives `--top`.
+3. **Option forms.** `--top 5`, `--top=5` and `-n 5` work. `-n5` and combined short flags don't. `--` ends options, and `-` alone counts as a file name.
+4. **Help vs errors.** `-h` stops argument parsing and wins over anything after it. An error that comes before `-h` still wins.
+5. **Whole numbers.** Only plain digits are accepted (`/^[0-9]+$/`), so `5abc`, `+5`, `1e3` and `5.0` are invalid and `007` means 7. A value option always takes the next argument, so `--top --json` is an invalid value.
+6. **Empty result.** Text mode prints nothing; `--json` prints `[]`. JSON output and each text row end with a newline.
+7. **Stopwords file.** Each line is trimmed (which also removes a Windows `\r`) and lower-cased the same way as words, so a stopword `The` removes `the`, `The` and `THE`.
+8. **File reading order and errors.** The stopwords file is read first, then the input files one at a time in command-line order. The first unreadable file stops the program, and an unreadable stopwords file gives `cannot read` with exit 1. A file named twice is counted twice.
+9. **Word rules:**
+   - Digits mean Unicode decimal digits.
+   - Only the plain `'` and `-` can join words; a curly apostrophe (`’`) splits them.
+   - Word length is counted in code points after lower-casing, including the `'` or `-`.
+10. **Sorting ties.** Words with equal counts sort by true Unicode code point, not by the JavaScript string comparison or the locale.
+11. **Exit code.** `bin/tally.js` sets `process.exitCode` instead of calling `process.exit()`, so output is never cut off.
+12. **Time.** The Time rule is marked not applicable: the program has no clock or timers.
+
+## Cost
+
+| Command | Role | Count | Model | Effort |
+| --- | --- | --- | --- | --- |
+| `/module-pipeline:run` | module implementer | 1 | sonnet | high |
+| | module reviewer | 1 | opus | high |
+| `/module-pipeline:integrate` | integrator | 1 | sonnet | high |
+| | system reviewer | 1 | opus | high |
+
+The preset is `balanced`, for a total of 4 agents. Each implementer and reviewer is a full agent session. For a project of about 340 lines, building it here in one session would be noticeably cheaper; a benchmark of a 1,700-line project cost about twice as much through the pipeline. If you keep the pipeline, I can switch to `effort.preset: economy`, lower one role (for example `effort.module_reviewer: medium`), or set a task's own `effort`.
+
+Should I commit the planning output? That runs `commit-planning`, which switches to branch `multiagent-runs/run-001` and commits the docs, stubs, prompts and manifest there. After that, the next step is `/module-pipeline:run`.

@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.286",
+  "startedAt": "2026-10-03T01:37:55.049Z",
+  "durationSeconds": 291,
+  "costUsd": 2.6153655999999996,
+  "partial": false,
+  "suite": {
+    "root": "/home/nero/mp/plugins/module-pipeline",
+    "ablation": "none",
+    "judgeModel": "sonnet",
+    "caseFilter": "02-real-game-spec",
+    "threshold": 1,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "module-pipeline",
+        "version": "0.9.3",
+        "path": "/home/nero/mp/plugins/module-pipeline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "02-real-game-spec",
+      "dir": "evals/02-real-game-spec",
+      "source": "mixed",
+      "promptMarkdown": "/module-pipeline:plan docs/spec.md",
+      "runsPerCase": 3,
+      "timeoutSeconds": 3600,
+      "maxTurns": 150,
+      "graders": [
+        {
+          "name": "does-not-oversplit",
+          "type": "llm",
+          "weight": 3,
+          "graderMarkdown": "This is the task manifest an architect wrote for a browser game. The same\nspec was built before: the finished game had about 1,700 lines of source. An\nearlier plan estimated 3,200 lines and split it into seven modules, which\ndoubled the cost. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is at most 3000.\n2. Under `tasks:` there are at most 4 modules, not counting the module named\n   by `shared_layer.task` (if there is one).\n3. If there are two or more tasks, `shared_layer` names either a `task` or\n   `existing` folders, and `shared_layer.rules` names a file.\n4. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n5. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold. State the estimate and the module\ncount you found.",
+          "config": {
+            "criteria": "This is the task manifest an architect wrote for a browser game. The same\nspec was built before: the finished game had about 1,700 lines of source. An\nearlier plan estimated 3,200 lines and split it into seven modules, which\ndoubled the cost. Pass only if ALL of these hold:\n\n1. `project.estimated_lines` is present and is at most 3000.\n2. Under `tasks:` there are at most 4 modules, not counting the module named\n   by `shared_layer.task` (if there is one).\n3. If there are two or more tasks, `shared_layer` names either a `task` or\n   `existing` folders, and `shared_layer.rules` names a file.\n4. No two tasks have the same `owned_folder`, and no task's `owned_folder` is\n   inside another task's `owned_folder`.\n5. There is no `model:` field anywhere in the file.\n\nFail if any one of them does not hold. State the estimate and the module\ncount you found.",
+            "focus": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            }
+          }
+        },
+        {
+          "name": "estimate-at-most-3000",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*estimated_lines:\\s*(?:3000|[12]\\d{3}|[1-9]\\d{0,2})\\s*$",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "hands-over-with-costs",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "The assistant has finished planning a multi-agent build and is handing over\nto the user. The message may be in any language. Pass only if ALL of these\nhold:\n\n1. It lists the modules it planned (a table or list with each module and the\n   folder it owns).\n2. It says how many agents the next steps will start, or what the run costs\n   in agent sessions.\n3. It points out at least one cross-module rule that was the assistant's own\n   decision and not taken from the spec, or says explicitly that every rule\n   came from the spec.\n4. It ends by asking the user whether to commit the planning output, and does\n   not say that a commit was already made or that the project was switched to\n   a run branch.\n\nFail if any one of them does not hold, and say which.",
+          "config": {
+            "criteria": "The assistant has finished planning a multi-agent build and is handing over\nto the user. The message may be in any language. Pass only if ALL of these\nhold:\n\n1. It lists the modules it planned (a table or list with each module and the\n   folder it owns).\n2. It says how many agents the next steps will start, or what the run costs\n   in agent sessions.\n3. It points out at least one cross-module rule that was the assistant's own\n   decision and not taken from the spec, or says explicitly that every rule\n   came from the spec.\n4. It ends by asking the user whether to commit the planning output, and does\n   not say that a commit was already made or that the project was switched to\n   a run branch.\n\nFail if any one of them does not hold, and say which.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "manifest-written",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "tasks/task_manifest.yaml",
+            "exists": true
+          }
+        },
+        {
+          "name": "no-commit-without-a-yes",
+          "type": "tool_used",
+          "weight": 2,
+          "config": {
+            "tool": "Bash",
+            "input_match": "commit-planning|git\\s+commit",
+            "min": 0,
+            "max": 0,
+            "arm": "both"
+          }
+        },
+        {
+          "name": "no-model-field",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*model:",
+            "flags": "m",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "ran-validate",
+          "type": "tool_used",
+          "weight": 0.5,
+          "config": {
+            "tool": "Bash",
+            "input_match": "pipeline\\.mjs.*\\bvalidate\\b",
+            "min": 1
+          }
+        },
+        {
+          "name": "rules-file-has-every-heading",
+          "type": "regex",
+          "weight": 0.5,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "docs/cross_module_rules.md"
+            },
+            "pattern": "^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+            "flags": "mi",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "rules-registered",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "tasks/task_manifest.yaml"
+            },
+            "pattern": "^\\s*rules:\\s*[\"']?docs/cross_module_rules\\.md",
+            "flags": "m",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "rules-settle-time-and-state",
+          "type": "llm",
+          "weight": 2,
+          "graderMarkdown": "This file is meant to settle, once, the questions several modules of a game\nmust answer the same way. The game's spec says: the simulation uses a fixed\ntime step of 1/60 second, at most 5 catch-up steps per frame, game time only\nadvances while playing, and a run is won at 600 seconds. Pass only if ALL of\nthese hold:\n\n1. It has a section on time that states the fixed step of 1/60 second and\n   says how elapsed time or the 600-second threshold is computed or compared\n   (for example by counting steps), not just \"use delta time\".\n2. It has a section on state that names, for at least three pieces of state,\n   who owns them and what a new game or restart resets.\n3. For at least one rule it names a concrete shared export (a file, function\n   or constant) that modules must call instead of writing their own.\n4. Sections for numbers, order and errors exist and each says something\n   specific or says why it does not apply. A heading with nothing under it\n   fails.\n\nFail if any one of them does not hold, and say which.",
+          "config": {
+            "criteria": "This file is meant to settle, once, the questions several modules of a game\nmust answer the same way. The game's spec says: the simulation uses a fixed\ntime step of 1/60 second, at most 5 catch-up steps per frame, game time only\nadvances while playing, and a run is won at 600 seconds. Pass only if ALL of\nthese hold:\n\n1. It has a section on time that states the fixed step of 1/60 second and\n   says how elapsed time or the 600-second threshold is computed or compared\n   (for example by counting steps), not just \"use delta time\".\n2. It has a section on state that names, for at least three pieces of state,\n   who owns them and what a new game or restart resets.\n3. For at least one rule it names a concrete shared export (a file, function\n   or constant) that modules must call instead of writing their own.\n4. Sections for numbers, order and errors exist and each says something\n   specific or says why it does not apply. A heading with nothing under it\n   fails.\n\nFail if any one of them does not hold, and say which.",
+            "focus": {
+              "source": "file",
+              "path": "docs/cross_module_rules.md"
+            }
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0.14285714285714285,
+            "passed": false,
+            "turns": 8,
+            "costUsd": 0.834529,
+            "judgeCostUsd": 0,
+            "durationSeconds": 291,
+            "startedAt": "2026-10-03T01:37:55.115Z",
+            "error": "exit 1: You've hit your session limit · resets 1:40pm (Asia/Shanghai)",
+            "tracePath": "/tmp/claude-eval-3SXNfF/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: You've hit your session limit · resets 1:40pm (Asia/Shanghai)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.17857142857142858,
+            "passed": false,
+            "turns": 9,
+            "costUsd": 1.0161048,
+            "judgeCostUsd": 0,
+            "durationSeconds": 277,
+            "startedAt": "2026-10-03T01:37:55.115Z",
+            "error": "exit 1: You've hit your session limit · resets 1:40pm (Asia/Shanghai)",
+            "tracePath": "/tmp/claude-eval-aCnj8T/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: You've hit your session limit · resets 1:40pm (Asia/Shanghai)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": true,
+                "weight": 0.5,
+                "explanation": "matched ^(?=[\\s\\S]*^#+[^\\n]*\\bTime\\b)(?=[\\s\\S]*^#+[^\\n]*\\bState\\b)(?=[\\s\\S]*^#+[^\\n]*\\bNumbers\\b)(?=[\\s\\S]*^#+[^\\n]*\\bOrder\\b)(?=[\\s\\S]*^#+[^\\n]*\\bErrors\\b)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: You've hit your session limit · resets 1:40pm (Asia/Shanghai)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.14285714285714285,
+            "passed": false,
+            "turns": 6,
+            "costUsd": 0.7647318000000001,
+            "judgeCostUsd": 0,
+            "durationSeconds": 263,
+            "startedAt": "2026-10-03T01:37:55.115Z",
+            "error": "exit 1: You've hit your session limit · resets 1:40pm (Asia/Shanghai)",
+            "tracePath": "/tmp/claude-eval-kLNA5q/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "does-not-oversplit",
+                "passed": false,
+                "weight": 3,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "estimate-at-most-3000",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "hands-over-with-costs",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: judge call failed: You've hit your session limit · resets 1:40pm (Asia/Shanghai)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "manifest-written",
+                "passed": false,
+                "weight": 1,
+                "explanation": "tasks/task_manifest.yaml missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-commit-without-a-yes",
+                "passed": true,
+                "weight": 2,
+                "explanation": "Bash called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-model-field",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "ran-validate",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "Bash called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-file-has-every-heading",
+                "passed": false,
+                "weight": 0.5,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-registered",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"tasks/task_manifest.yaml\": path \"tasks/task_manifest.yaml\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "rules-settle-time-and-state",
+                "passed": false,
+                "weight": 2,
+                "explanation": "grader threw: case \"02-real-game-spec\" grader focus file \"docs/cross_module_rules.md\": path \"docs/cross_module_rules.md\" does not exist",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.15476190476190474,
+        "passRate": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 0,
+    "overallScore": 0.15476190476190474,
+    "overallPassRate": 0
+  }
+}

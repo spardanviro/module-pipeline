@@ -1,0 +1,7 @@
+I created `NOTES.md` with a three-bullet summary of `docs/spec.md`, one line per bullet:
+
+1. **What it is:** tally is a command-line word counter for Node.js 22+ with no outside dependencies. It reads the files you give it, or standard input if you give none, and its tests run with `node --test`.
+2. **How it works:** it splits text into words, lower-cases them, counts them across all inputs and sorts them by count. Output is tab-separated rows or JSON (`--json`), with options to limit rows (`--top`), set a minimum word length (`--min-length`) and skip listed words (`--stopwords`).
+3. **Errors:** each error prints one message to standard error and nothing to standard output. An unknown option or bad value exits with code 2, an unreadable file exits with 1, and the first error stops the program.
+
+I didn't change or commit anything else.

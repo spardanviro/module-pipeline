@@ -1,0 +1,93 @@
+{
+  "arm": "C-ultracode",
+  "specVersion": "1.1",
+  "commit": "4cafeeff4d06fe18ff328cb57a5c463790033c2d",
+  "branch": "main",
+  "uncommitted": 0,
+  "hasHarness": true,
+  "ownTests": {
+    "exitCode": 0,
+    "tests": 322,
+    "pass": 322,
+    "fail": 0,
+    "failing": []
+  },
+  "hiddenTests": {
+    "exitCode": 0,
+    "tests": 166,
+    "pass": 166,
+    "fail": 0,
+    "failing": []
+  },
+  "source": {
+    "files": 20,
+    "codeLines": 1361,
+    "largest": [
+      {
+        "rel": "src/core/weapons.js",
+        "lines": 200
+      },
+      {
+        "rel": "src/core/config.js",
+        "lines": 147
+      },
+      {
+        "rel": "src/core/progression.js",
+        "lines": 118
+      },
+      {
+        "rel": "src/render/world.js",
+        "lines": 112
+      },
+      {
+        "rel": "src/testing/harness.js",
+        "lines": 92
+      }
+    ],
+    "over800": 0,
+    "duplication": {
+      "lines": 1138,
+      "duplicatedLines": 0,
+      "percent": 0,
+      "examples": []
+    },
+    "imports": {
+      "modules": 20,
+      "imports": 49,
+      "cycles": []
+    }
+  },
+  "tests": {
+    "files": 8,
+    "codeLines": 2921,
+    "largest": [
+      {
+        "rel": "test/progression.test.js",
+        "lines": 553
+      },
+      {
+        "rel": "test/weapons.test.js",
+        "lines": 530
+      },
+      {
+        "rel": "test/game-flow.test.js",
+        "lines": 498
+      },
+      {
+        "rel": "test/player.test.js",
+        "lines": 425
+      },
+      {
+        "rel": "test/spawner.test.js",
+        "lines": 403
+      }
+    ],
+    "over800": 0,
+    "duplication": {
+      "lines": 2520,
+      "duplicatedLines": 0,
+      "percent": 0,
+      "examples": []
+    }
+  }
+}

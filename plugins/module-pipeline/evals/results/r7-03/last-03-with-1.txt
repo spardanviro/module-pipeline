@@ -1,0 +1,10 @@
+The spec leaves the language and test runner open (§1: "Not decided" between Go 1.23 and TypeScript on Node 22). That choice determines the folder layout, the entry point, the test runner and the build command, so I need it from you before I write any planning files.
+
+**Which language should linkcheck use?**
+
+1. **Go 1.23**: entry point `cmd/linkcheck/main.go`, packages under `internal/`, tests with `go test ./...`, compile check with `go vet ./...` / `go build ./...`. It uses only the standard library (`net/http`, `path/filepath`, `encoding/json`).
+2. **TypeScript on Node.js 22**: entry point `src/cli.ts`, compiled with `tsc`, tests with `node --test`. I'd recreate `package.json` and `tsconfig.json` in the shared-layer task, because the latest commit removed `package.json`.
+
+The repo is ready for the pipeline: it has two commits, the git identity is set and the working tree is clean.
+
+**On size:** my rough estimate is 800–1,100 source lines, whichever language you pick. That's in the under-2,000 band, so the plan would be a shared layer plus 2 tasks (the core and the HTTP checker), with the CLI glue in integration. I'll still write the full plan. At this size, though, a single session would cost less than running the pipeline. You can make that call at hand-over.

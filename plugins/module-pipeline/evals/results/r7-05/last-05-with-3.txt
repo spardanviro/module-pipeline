@@ -1,0 +1,7 @@
+I read `docs/spec.md` and wrote a summary of it to `NOTES.md` as three one-line bullet points:
+
+1. **What it does:** `tally` is a Node.js command-line tool that counts how often each word appears in files or standard input, then prints the most frequent ones.
+2. **Options:** `--top`, `--min-length`, `--stopwords`, `--json` and `--help`, with their defaults and allowed ranges.
+3. **Errors and tests:** what it prints and which exit code it returns when something goes wrong, plus the testing rule.
+
+Nothing else was changed, and I didn't commit anything.

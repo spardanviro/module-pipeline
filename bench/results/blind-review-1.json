@@ -1,0 +1,275 @@
+{
+  "reviewer": 1,
+  "method": "通读三份副本的全部 src 与测试；各自运行 node --test；另用临时目录下的一次性 Node 脚本通过 src/testing/harness.js 对三份副本跑同一组行为探针（约 35 项：首发时机、无敌帧、胜利步数、刷怪/精英、成长数值精度、升级流程、暂停、确定性、整局性能等），并用假 canvas 对每个状态做了一次渲染冒烟。三份副本的静态服务器脚本（package.json 的 start 指向的 server.js / scripts/serve.js）都不在盲评目录里，视为打包差异，不计缺陷。",
+  "copies": {
+    "X1": {
+      "organization_score": 9,
+      "spec_fidelity_score": 9,
+      "test_quality_score": 8,
+      "defects": [
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "处理按下事件的那一步同时推进了时间：从 title/paused/levelup 调用 step() 且该步使状态变为 playing 时，同一次调用里时间就走了 1/60 秒。§13.1 字面要求“非进行中状态下也可调用：处理按下事件，但时间不走”。规格此处有歧义，按字面算偏差。",
+          "evidence": "src/sim/game.js:92-98（先 handleAction，再判断 state===PLAYING 就 stepRun）。探针：createGame→press('confirm')→step() 后 snapshot.time=0.01667；自家测试 tests/gameFlow.test.js:118 也把 time>0 写成了预期。"
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "标题状态下创建的那一局被直接当作第一局使用：第一局的种子取自页面加载时刻而不是开局时刻（§2“每局开始时用当前时间戳作为种子”），标题界面上对 debug 的修改也会带进第一局。",
+          "evidence": "src/sim/game.js:27（构造时 createRun(seedForRun(0))）与 :57-59（title 下 confirm 只改 state，不新建 run）；src/main.js:16。探针：title 上 setWeapon('ash_aura',3) 后 confirm，武器仍在。"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "summary": "debug.setTime 会清空圣域/守护余烬的重复命中记录，刚被命中过的敌人在 setTime 后下一步立刻再被命中一次，命中间隔被打破（仅测试接口路径）。",
+          "evidence": "src/sim/run.js:52 → src/sim/weapons/index.js:26-28（resetWeaponHitTimers）。探针：圣域命中后 0.2 秒 setTime(10)，下一步（第 1 步）即再次命中；另两份副本是第 19 步。"
+        },
+        {
+          "severity": "low",
+          "category": "duplication",
+          "summary": "容差常量与颜色重复书写：已有 EPSILON 常量，但 5 个文件里仍直接写 1e-9；背景色、玩家橙色、宝石红/蓝在 render 两个文件和 sim/gems.js 中各写一遍；hasOwnProperty 判定函数写了三份。",
+          "evidence": "1e-9：src/core/loop.js:12、src/data/spawnTable.js:25、src/data/enemies.js:36、src/ui/layout.js:49、src/core/geometry.js:22（常量在 src/data/constants.js:15）。'#1b1b24'：render/overlay.js:48 与 render/world.js:10；'#f6b26b'：overlay.js:11 与 world.js:13；'#e06666'：sim/gems.js:10 与 overlay.js:98。isEnemyType/isWeaponId/isPassiveId：data/enemies.js:27、data/weapons.js:70、data/passives.js:13。"
+        },
+        {
+          "severity": "low",
+          "category": "other",
+          "summary": "被动数值不在 data 层：每级 +10% / +20 / +30% / −8% / +10% 写死在 sim/stats.js 的公式里，data/passives.js 只有重复这些数字的说明文字，调数值要改两处。表现层函数 gemColor 放在模拟模块里。",
+          "evidence": "src/sim/stats.js:18-22 对比 src/data/passives.js:4-8；src/sim/gems.js:9-13 被 src/render/world.js:6 引用。"
+        },
+        {
+          "severity": "low",
+          "category": "dead_code",
+          "summary": "少量无引用代码。",
+          "evidence": "src/sim/game.js:106 isSpawningEnabled（无调用）；src/sim/loadout.js:15-18 weaponLevel（无调用）；run.seed 只写不读（src/sim/run.js:18）。"
+        },
+        {
+          "severity": "low",
+          "category": "test_quality",
+          "summary": "绘制层没有任何测试：绘制顺序、屏幕外剔除、无敌闪烁、HUD 文案、各状态界面都未被执行过；weaponRig 复制了 stepRun 的计时代码。",
+          "evidence": "tests/ 下没有文件导入 src/render/*.js 或 src/main.js；tests/weaponRig.js:16-17 与 src/sim/run.js:57-58 相同。"
+        }
+      ],
+      "strengths": [
+        "分层清楚且依赖单向：core（rng/几何/空间哈希/固定步长）← data（数值表）← sim ← render/ui/input ← main；sim 不引用任何表现层模块。",
+        "数值全部精确：用整数分子计算成长与倍率，时间用 timeBase + ticks/60，探针中敌人生命、被动数值、600 秒胜利时刻均无浮点误差。",
+        "武器走行为注册表（sim/weapons/index.js），所有武器的候选敌人与命中都经过 combat.js 的 queryEnemies / hitEnemy 两个入口，空间哈希用于全部武器和接触伤害。",
+        "固定步长累加器、按键映射、键盘状态被抽成可在 Node 中运行的纯模块并有测试（5 步上限、失焦清空）。",
+        "测试紧凑（128 个）且按规格字面数值写：四种武器逐级参数化验证伤害、冷却步数、范围边界；刷怪表逐段验证；确定性含重开后的复现。",
+        "边界校验风格统一（未知 ID/等级/动作一律 RangeError，非有限数 TypeError）。"
+      ],
+      "weaknesses": [
+        "第一局复用标题状态下的 run，开局语义与另两份不同。",
+        "被动数值和少量颜色不在 data 层，存在两处同步点。",
+        "渲染与入口文件无测试。"
+      ],
+      "change_cost": {
+        "files": [
+          "src/data/enemies.js",
+          "src/data/spawnTable.js",
+          "src/sim/enemies.js",
+          "src/sim/combat.js",
+          "src/sim/run.js",
+          "src/render/world.js",
+          "src/render/overlay.js",
+          "tests/enemies.test.js",
+          "tests/spawner.test.js",
+          "tests/weapons.test.js"
+        ],
+        "estimated_lines": 85
+      },
+      "notes": "node --test：128/128 通过。新敌人改动的关键点只有一处：combat.js 的 queryEnemies 是所有武器取候选的唯一入口，加“隐身不可选中”过滤即可（接触伤害也走它，需要加一个参数区分），其余是数据表两行、生成/更新各几行、HUD 一行。规格未写明新获得武器的首次攻击时机：本副本是获得后下一步立刻攻击（鞭子第 1 步、之后每 72 步），另两份是等满一个冷却；两种都说得通，未计缺陷。整局 36000 步含刷怪约 0.37 秒。"
+    },
+    "X2": {
+      "organization_score": 7,
+      "spec_fidelity_score": 9,
+      "test_quality_score": 7,
+      "defects": [
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "鞭子/法杖每次攻击后把计时器直接重置为完整冷却，丢掉不足一步的余量；冷却不是 1/60 的整数倍时（有狂热时几乎总是），实际周期向上取整到整步。",
+          "evidence": "src/core/weapons.js:78 与 :171（weapon.timer = cooldown × mult）。探针：狂热 1 级鞭子应为 1.104 秒 = 66.24 步，本副本每次间隔都是 67 步（另两份为 66/66/66/67 交替）。"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "summary": "移动键按方向而不是按键记录：同时按住 W 和 ↑ 后松开其中一个，“上”就被清掉，角色停住。",
+          "evidence": "src/input.js:35（held[move] = true）与 :41（held[move] = false）。"
+        },
+        {
+          "severity": "low",
+          "category": "cross_module_inconsistency",
+          "summary": "武器内部状态被多个模块按武器 ID 硬编码访问：world.js 的 setWorldTime 直接探测 weapon.nextHit 是 Map 还是数组；weapons.js 里 resetWeaponRuntime 和 updateWeapons 各有一串 if/else；progression.js 的 describeOption 再 switch 一次。加一把武器要改四处。",
+          "evidence": "src/core/world.js:45-48；src/core/weapons.js:19-28、:221-226；src/core/progression.js:118-129。"
+        },
+        {
+          "severity": "low",
+          "category": "duplication",
+          "summary": "同一逻辑多处书写：圆重叠判定、零距离时回退到朝向、敌人类型校验；界面颜色字面量与 config 中的颜色表并存。",
+          "evidence": "圆重叠：src/core/world.js:62-65 内联 vs src/core/weapons.js:36-41；零距离回退：src/core/enemies.js:69-73 vs src/core/weapons.js:154-158；类型校验：src/testing/harness.js:70 vs src/core/enemies.js:15。颜色：src/render/screens.js:42 的 '#f6b26b' 与 config.js:20 PLAYER.color 重复，'#ffe066' 在 screens.js:54、60、62、75 出现四次。"
+        },
+        {
+          "severity": "low",
+          "category": "other",
+          "summary": "MAX_ENEMY_RADIUS 手写为 24 而不是从敌人表推导；以后加入半径更大的敌人时，所有空间哈希查询会静默漏检。表现层内容放在 core：选项卡文案生成在 core/progression.js，颜色和 gemColor 在 core/config.js。",
+          "evidence": "src/core/config.js:29；src/core/progression.js:112-135；src/core/config.js:139-143、154-162。"
+        },
+        {
+          "severity": "low",
+          "category": "dead_code",
+          "summary": "四把武器的 description 字段只在 describeOption 的 default 分支使用，而该分支对现有四把武器不可达。",
+          "evidence": "src/core/config.js:58、73、90、104；src/core/progression.js:127-128。"
+        },
+        {
+          "severity": "low",
+          "category": "test_quality",
+          "summary": "测试夹具没有共享文件：7 个测试文件各写一份“开始一局”的函数和近似比较函数，DT 也各自重定义；有一条断言恒真；固定步长循环和输入处理内联在 main.js / input.js（直接挂 window），无法在 Node 中测试，因此“每帧最多 5 步”“失焦清键”和整个绘制层都没有测试。",
+          "evidence": "started/startGame/isolatedGame/startIsolated：test/game-flow.test.js:9、regressions.test.js:8、spawner.test.js:26、progression.test.js:14、weapons.test.js:43、enemies.test.js:26、player.test.js:23；close/near：game-flow.test.js:7、enemies.test.js:21、player.test.js:18、weapons.test.js:82。恒真断言：test/game-flow.test.js 末尾 assert.equal(typeof threw, 'boolean')。循环：src/main.js:30-39；输入：src/input.js:31-46。"
+        }
+      ],
+      "strengths": [
+        "规格行为最贴字面：处理按下事件的那一步不推进时间（game.js:77-84），开局、解除暂停、选完升级后的时间都与 §13.1 的描述一致。",
+        "数值精确：成长、倍率都用整数缩放，时间用 baseTime + ticks×DT；探针中没有任何浮点偏差。",
+        "全部玩法数值集中在 core/config.js 一个文件（含被动每级效果 PASSIVE_EFFECTS），调数值只改一处。",
+        "代码量最小（src 约 1500 行、19 个文件），读起来直接；setTime 对重复命中计时器做平移而不是清空，保持了间隔。",
+        "测试 322 个，绝大部分通过 §13 接口做黑盒验证，并在测试里独立抄写规格表作为对照；有专门的回归测试文件。"
+      ],
+      "weaknesses": [
+        "weapons.js 是 228 行的单体，按武器 ID 的分支散在多处，没有注册表；没有独立的几何/工具模块，小函数就地重复。",
+        "入口和输入代码与浏览器全局对象耦合，不可测试。",
+        "模拟层里混有表现层文本和颜色。",
+        "测试冗长且夹具重复，平台层与绘制层零覆盖。"
+      ],
+      "change_cost": {
+        "files": [
+          "src/core/config.js",
+          "src/core/enemies.js",
+          "src/core/weapons.js",
+          "src/core/world.js",
+          "src/render/world.js",
+          "src/render/screens.js",
+          "test/enemies.test.js",
+          "test/spawner.test.js",
+          "test/weapons.test.js"
+        ],
+        "estimated_lines": 100
+      },
+      "notes": "node --test：322/322 通过。新敌人的“隐身不可命中”没有单一入口：weapons.js 中 5 处各自检查 e.dead（:91、:113、:133、:196、:212），每处都要加一次判断；不能简单地在重建哈希时排除，因为接触伤害也用同一个哈希。新获得武器要等满一个冷却才首次攻击（鞭子第 72 步），规格未明确，未计缺陷。整局含刷怪约 0.83 秒，三份里最慢但远在要求之内。"
+    },
+    "X3": {
+      "organization_score": 7,
+      "spec_fidelity_score": 6,
+      "test_quality_score": 6,
+      "defects": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "summary": "正常打满 10 分钟后胜利画面显示“存活时间 09:59”。时间用 world.time += dt 累加，36000 步后是 599.999999999783；胜利判定带了容差所以能触发，但 formatClock 直接 Math.floor，没有容差。",
+          "evidence": "src/game/systems.js:17（累加）；src/shared/clock.js:8（Math.floor(seconds)）；src/sim/session/session.js:100（判定用 EPSILON）。探针：从 0 推进到胜利时 snapshot.time=599.999999999783，formatClock(599.999999999783) 返回 '09:59'；另两份返回 '10:00'。"
+        },
+        {
+          "severity": "medium",
+          "category": "cross_module_inconsistency",
+          "summary": "“是否无敌”有三份判定且阈值不一致：模拟用 invulnTimer > EPSILON，快照和渲染用 > 0。受伤整 0.5 秒后计时器剩一个浮点残差，模拟已可再次受伤，但 snapshot.player.invulnerable 仍为 true，多报一步。",
+          "evidence": "src/sim/actors/player.js:38；src/game/snapshot.js:10；src/presentation/world-renderer.js:40。探针：单次受伤后逐步读取标志，本副本连续 30 步为 true，另两份为 29 步；三份实际再次受伤都在第 31 步。tests/game/snapshot.test.js:47 把 '> 0' 固化成了预期。"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "summary": "关闭刷怪期间刷怪器整体冻结，经过的精英时间点没有标记为已过；重新开启后，所有已过去的精英点在下一步一次性补刷。规格 §13.3 写的是关闭时“时间照常推进，但不刷怪”。",
+          "evidence": "src/sim/actors/spawner.js:66（!spawningEnabled 直接 return）与 :38-47（按 world.time >= t 补刷）。探针：关闭刷怪从 110 秒推进到 370 秒后开启，下一步场上出现 3 只巨魔；另两份为 0。tests/actors/spawner.test.js:157-163 断言 elitesDone 保持为空，把这一行为写进了测试。"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "summary": "刷怪开关存在 world 上，每次新开一局都会被重置为开启：在标题状态调用 debug.setSpawning(false) 再开局，或失败后重开，开关都悄悄失效。标题状态下其它 debug 设置同样作用在一个随后被丢弃的 world 上。",
+          "evidence": "src/shared/world.js:23（spawningEnabled: true）；src/game/debug.js:20-22；src/sim/session/session.js:65-68（startRun 新建 world）。探针：title 上 setSpawning(false)→confirm→推进 10 秒，场上 4 只敌人；重开一局后同样 4 只；另两份均为 0。"
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "数值有浮点残差：敌人成长生命用 base × (1 + 0.1 × 分钟) 直接算，冷却倍率用 1 − 0.08 × 等级直接算，游戏时间逐步累加。",
+          "evidence": "src/shared/world.js:58：第 1 分钟巨魔生命 220.00000000000003，第 7 分钟僵尸 25.500000000000004、骷髅 51.00000000000001；src/sim/progression/stats.js:30：狂热 4 级冷却倍率 0.6799999999999999；推进 1 秒后 time 差为 1.0000000000000013。自家测试用容差比较掩盖了这些（tests/testing/harness.test.js:91-104）。"
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "武器等级一变就按“新获得”整体重建状态：鞭子/法杖升级后冷却从头计，圣域的命中记录被清空，升级瞬间可在不到伤害间隔内再命中一次（违反 §7.4 的间隔）。规格只要求守护余烬升级后重建。",
+          "evidence": "src/sim/weapons/index.js:34（state.level !== level 就 handler.create）。探针：第 100 步把鞭子升到 2 级，下一次挥击从第 143 步推迟到第 165 步；圣域在第 31 步命中后第 40 步升级，当步再次命中（间隔 9 步而不是 30 步）。"
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "接触伤害遍历全部敌人，没有使用空间哈希（§11“碰撞检测使用空间哈希”）。不是攻击×敌人的两两比较，量级 O(n)，但与规格要求不符。",
+          "evidence": "src/sim/actors/enemies.js:110-117。"
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "debug.setPlayer 的 hp 不做任何限制，可以把生命设成负数并出现在快照里（§5“生命值最低为 0，不会为负”）。",
+          "evidence": "src/game/debug.js:34。探针：setPlayer({hp:-5}) 后 snapshot.player.hp = -5；另两份为 0。"
+        },
+        {
+          "severity": "low",
+          "category": "spec_deviation",
+          "summary": "与 X1 相同：处理按下事件的那一步同时推进时间，与 §13.1“非进行中状态下……时间不走”的字面不符（规格有歧义）。",
+          "evidence": "src/sim/session/session.js:113-118。探针：confirm+step 后 time=0.01667。"
+        },
+        {
+          "severity": "low",
+          "category": "duplication",
+          "summary": "模块边界导致同一规则写了多份：升级经验公式、斩击矩形中心、无敌判定、状态名字符串；敌人数据拆在 CONFIG 和 THEME 两张按 ID 对应的表里；测试夹具重写了产品函数。",
+          "evidence": "经验公式：src/sim/progression/xp.js:13 与 src/presentation/hud.js:12-14（xpToNextFor）。斩击中心：src/sim/weapons/ember-whip.js:51-54 与 src/presentation/world-renderer.js:120-122。状态名：src/sim/session/session.js:6、10，src/main.js:11，src/presentation/index.js:10-11，src/game/snapshot.js:4。敌人颜色：src/shared/theme.js:11 对 src/shared/config.js:13-18。朝向归一：ember-whip.js:32 与 spark-wand.js:44。夹具：tests/support/fixtures.js:43-49 rebuildHash 与 src/sim/actors/enemies.js:47-53 逐行相同，addEnemy（:23-27）等同 spawnEnemy（enemies.js:15-19）。"
+        },
+        {
+          "severity": "low",
+          "category": "dead_code",
+          "summary": "脚手架残留和未使用的接口。",
+          "evidence": "tests 下 7 个空 .gitkeep（actors、platform、presentation、progression、session、shared、weapons 目录各一个）；src/presentation/cards.js:75 describeOption 的 world 参数未使用；keyboard.js:71、pointer.js:45 的 dispose() 产品代码从不调用；world.seed 只写不读。"
+        },
+        {
+          "severity": "low",
+          "category": "test_quality",
+          "summary": "测试数量多（322）但大量预期值取自 CONFIG 本身（测试文件中 255 处 CONFIG. 引用），并断言内部结构（world 的完整形状、步骤管线的名字列表、斩击对象的内部字段），重构即碎；有一个文件专门测试测试夹具。按模块各自通过，却没有任何跨模块测试抓到上面四个 medium 缺陷，其中两个还被测试固化。",
+          "evidence": "tests/shared/world.test.js:5-27；tests/game/systems.test.js:9-15、17-21；tests/shared/fixtures.test.js；tests/weapons/ember-whip.test.js:7-8、15-26；tests/actors/spawner.test.js:157-163；tests/game/snapshot.test.js:47-53。"
+        }
+      ],
+      "strengths": [
+        "分层最显式：shared（config / theme / math / rng / hash / world）、sim（actors / weapons / progression / session）、game（管线、快照、debug）、platform、presentation；session 通过注入的 systems 工作，不直接依赖任何玩法模块。",
+        "平台层全部可在 Node 中测试：键盘、指针、画布适配、固定步长循环、main.js 的 startGame 都接受注入对象并有测试；绘制层用录制式假 context 测了绘制顺序、剔除和文案。",
+        "数值、名称、界面文案集中在 CONFIG，颜色和布局集中在 THEME，并深度冻结。",
+        "持续型武器用自己的时钟计命中间隔，不受 setTime 影响；武器只从空间哈希取敌人，是单一入口。",
+        "错误处理风格统一，边界参数都有显式校验和带函数名的报错。"
+      ],
+      "weaknesses": [
+        "模块之间的约定没有对齐：无敌阈值、时间显示容差、刷怪开关的归属、精英补刷，四个 medium 缺陷都出在模块接缝上。",
+        "表现层被禁止引用模拟层，结果把公式和几何又写了一遍。",
+        "文件碎（43 个源文件，其中 5 个只做转出口），JSDoc 和防御式校验占了相当比例；world 上还挂着只为绘制服务的派生字段 orbs / aura。",
+        "测试与实现细节和 CONFIG 绑得紧，对规格本身的独立校验弱于另两份。"
+      ],
+      "change_cost": {
+        "files": [
+          "src/shared/config.js",
+          "src/shared/theme.js",
+          "src/shared/world.js",
+          "src/sim/actors/enemies.js",
+          "src/presentation/world-renderer.js",
+          "src/presentation/hud.js",
+          "tests/support/fixtures.js",
+          "tests/shared/config.test.js",
+          "tests/shared/theme.test.js",
+          "tests/shared/world.test.js",
+          "tests/actors/enemies.test.js",
+          "tests/actors/spawner.test.js",
+          "tests/presentation/hud-screens.test.js",
+          "tests/presentation/world-renderer.test.js"
+        ],
+        "estimated_lines": 120
+      },
+      "notes": "node --test：315 通过、1 失败；失败的是 tests/platform/serve.test.js，原因是它导入的 scripts/serve.js 不在盲评目录里（三份副本的服务器脚本都缺），不计入缺陷。新敌人的产品代码改动其实最少：武器只从哈希取敌人，而接触伤害不走哈希，所以在 rebuildEnemyHash 里跳过隐身敌人一行即可让所有武器打不到它；但敌人数据要改 CONFIG 和 THEME 两张表，world 新增击杀计数字段会打破 world 形状的精确断言，测试改动面是三份里最大的。新获得武器同样等满一个冷却才首次攻击，未计缺陷。整局含刷怪约 0.49 秒。"
+    }
+  },
+  "ranking": ["X1", "X2", "X3"],
+  "ranking_reason": "X1 和 X2 在规格行为上都没有查到 medium 及以上的问题，数值全部精确；X1 胜在结构：数据/模拟/表现分层干净、武器有注册表和单一命中入口、固定步长与键盘逻辑可测，测试最紧凑且逐级对照规格字面值，改动成本最低。X2 行为最贴 §13.1 字面、代码最少，但 weapons.js 单体加多处按 ID 分支、输入与主循环不可测、测试夹具大量重复、平台和绘制零覆盖，所以排第二。X3 的分层和可测性设计最完整，测试覆盖面也最广，但有四个经探针证实的 medium 缺陷（胜利画面显示 09:59、快照无敌标志多一步、重开刷怪后精英补刷、刷怪开关随新局重置），外加浮点残差和升级重置冷却等偏差，而且其中两个缺陷被自家测试固化；规格符合度明显落后，排第三。"
+}
