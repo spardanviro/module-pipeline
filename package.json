@@ -1,6 +1,6 @@
 {
   "name": "multiagent-system",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "private": true,
   "description": "Marketplace repository for module-pipeline, a Claude Code plugin for game development.",
   "scripts": {

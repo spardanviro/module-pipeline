@@ -38,8 +38,7 @@ test('check-scope lists what the merge would reject, committed or not, until it 
   assert.equal(cli(worktree, 'check-scope').json.ok, true);
 });
 
-test('the plugin installs no hooks, and every writer is told to check its scope', () => {
-  assert.equal(fs.existsSync(path.join(PLUGIN_ROOT, 'hooks')), false);
+test('every writer is told to check its scope before it finishes', () => {
   for (const agent of ['module-implementer', 'integrator', 'patcher']) {
     assert.match(fs.readFileSync(path.join(PLUGIN_ROOT, 'agents', `${agent}.md`), 'utf8'), /`scopeCheck`/);
   }

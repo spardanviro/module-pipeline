@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { handle, watch } from '../plugins/module-pipeline/scripts/scope-hook.mjs';
 import { validateManifest } from '../plugins/module-pipeline/scripts/lib/manifest.mjs';
 import { canonicalPath, samePath } from '../plugins/module-pipeline/scripts/lib/paths.mjs';
 import yaml from '../plugins/module-pipeline/scripts/vendor/js-yaml.mjs';
-import { DEFAULT_MANIFEST, cli, git, makeAgentWorktree, makeProject, write } from './helpers.mjs';
+import { DEFAULT_MANIFEST, HOOK, cli, git, makeAgentWorktree, makeProject, write } from './helpers.mjs';
 import { prepareArgs, runWorkflow } from './workflow-harness.mjs';
 
+const IMPLEMENTER = 'module-pipeline:module-implementer';
 const RUN_BRANCH = 'multiagent-runs/run-001';
 const parse = (text) => validateManifest(yaml.load(text), path.resolve('/p/tasks/task_manifest.yaml'));
 const withGenerated = (text, patterns) => text.replace('tasks:\n', `generated_files: ${JSON.stringify(patterns)}\ntasks:\n`);
@@ -113,6 +116,32 @@ test('generated files outside the scope are dropped, inside it they merge, and a
   assert.equal(empty.json.status, 'empty');
   assert.match(empty.json.reason, /only generated files/);
   assert.equal(fs.existsSync(enemy), false);
+});
+
+test('the PostToolUse hook warns a writer about out-of-scope files right after a shell command', () => {
+  const { root, manifest } = makeProject(withGenerated(DEFAULT_MANIFEST, ['*.uid']));
+  cli(root, 'prepare', manifest);
+  const worktree = makeAgentWorktree(root, 'watch');
+  cli(worktree, 'claim', '--run', 'run-001', '--task', 'player');
+  const bash = (agentType = IMPLEMENTER) => ({ hook_event_name: 'PostToolUse', tool_name: 'Bash', cwd: worktree, agent_type: agentType });
+
+  write(worktree, 'src/player/ok.gd', 'ok\n');
+  write(worktree, 'src/enemy/enemy.gd.uid', 'uid://x\n');
+  assert.equal(watch(bash()), null, 'in-scope and generated files are fine');
+
+  write(worktree, 'src/enemy/sneaky.gd', 'no\n');
+  const warned = handle(bash());
+  assert.equal(warned.decision, 'block');
+  assert.match(warned.reason, /src\/enemy\/sneaky\.gd/);
+  assert.doesNotMatch(warned.reason, /enemy\.gd\.uid/);
+  assert.match(warned.reason, /work\/modules\/player\/interface_request\.md/);
+  assert.equal(watch(bash('general-purpose')), null);
+  assert.equal(watch({ ...bash(), tool_name: 'Edit' }), null);
+
+  const script = spawnSync(process.execPath, [HOOK], { input: JSON.stringify(bash()), encoding: 'utf8' });
+  assert.equal(JSON.parse(script.stdout).decision, 'block');
+  fs.rmSync(path.join(worktree, 'src/enemy/sneaky.gd'));
+  assert.equal(watch(bash()), null, 'the warning stops once the agent undoes the change');
 });
 
 test('claim moves a fresh worktree to the run branch tip when it was created from another branch', () => {

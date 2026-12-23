@@ -1,6 +1,6 @@
 // Pipeline state under <project>/.multiagent/pipeline/:
 //   runs/<runId>.json      task outcomes for a run (survives sessions)
-//   claims/<hash>.json     which task a worktree belongs to (read by check-scope and the merge)
+//   claims/<hash>.json     which task a worktree belongs to (read by the hook, check-scope and the merge)
 //   patches/<run>/<task>.patch
 //   merge/<runId>/         detached worktree for commits while the main checkout is elsewhere
 //   lock                   serializes merges into the project

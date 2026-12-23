@@ -3,6 +3,16 @@
 All notable changes to the module-pipeline plugin. Versions follow
 `plugins/module-pipeline/.claude-plugin/plugin.json`.
 
+## 0.13.1 - 2026-12-23
+
+- **The scope hooks are back**, unchanged from 0.12.0: a write outside the
+  task's files, or one aimed at the main checkout, is refused as it happens.
+  0.13.0 removed them for the Anthropic plugin directory, which did not help:
+  the directory accepts scripts and workflows of any kind only from Verified
+  organizations. Versions after 0.11.0 are therefore available from this
+  repository only, for now.
+- `check-scope` and the other changes of 0.13.0 stay.
+
 ## 0.13.0 - 2026-12-23
 
 Changes for the Anthropic plugin directory, whose validator refused 0.12.0.
