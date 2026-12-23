@@ -3,6 +3,35 @@
 All notable changes to the module-pipeline plugin. Versions follow
 `plugins/module-pipeline/.claude-plugin/plugin.json`.
 
+## 0.13.0 - 2026-12-23
+
+Changes for the Anthropic plugin directory, whose validator refused 0.12.0.
+
+Removed:
+
+- **The scope hooks.** The `PreToolUse` and `PostToolUse` hooks ran a Node
+  script, and the directory accepts only hooks its validator can read
+  through (plain shell). Agents are no longer stopped at the moment they
+  write outside their task's files or into the main checkout. What is merged
+  does not change: the merge audit still refuses any task with an
+  out-of-scope change, and `record` still lists files left in the main
+  checkout. To prevent such writes, use the Bash sandbox (README).
+
+Added:
+
+- `pipeline.mjs check-scope`: the merge audit for the agent itself. The
+  `claim` output names it as `scopeCheck`, and every writing agent runs it
+  before it finishes.
+
+Changed:
+
+- The author in the manifest is the GitHub account, `spardanviro`.
+- The tests moved from the plugin folder to `test/` in the repository, so
+  installing the plugin no longer copies them.
+- The lock's heartbeat is a file (`lib/heartbeat.mjs`) instead of code in a
+  string, and the lock's `token` field is now `holderId`: it identifies the
+  holder and never was a credential.
+
 ## 0.12.0 - 2026-10-04
 
 The plugin is now described as what it is: a tool for game development

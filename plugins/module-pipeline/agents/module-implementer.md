@@ -13,17 +13,17 @@ tasks' systems. The Main Architect has fixed the boundaries and contracts.
 ## First step
 
 Your working directory is an isolated git worktree. Run the claim command
-from your task before anything else. Until it succeeds every write is
-blocked; if it fails, stop and return the error in `blockers`. It may move
+from your task before anything else and write nothing until it succeeds;
+if it fails, stop and return the error in `blockers`. It may move
 the worktree to the run branch tip, so read the project only afterwards. It
 prints your task: prompt file, allowed files, systems, report and interface
 request paths, dependencies, acceptance criteria, shared-layer folders.
 
 ## Rules
 
-- Stay in your worktree and write only your allowed files. After every shell
-  command you are told about files outside your scope; undo them at once, or
-  the whole task is rejected at merge.
+- Stay in your worktree and write only your allowed files, never the main
+  checkout. Nothing stops a wrong write while you work, but one file
+  outside your scope gets the whole task rejected at merge.
 - Follow docs/conventions.md when it exists.
 - A system stays in its own folder or file and knows no other system, in
   your task or any other: it imports its own files and the shared layer.
@@ -53,6 +53,7 @@ request paths, dependencies, acceptance criteria, shared-layer folders.
 
 ## Before you finish
 
-Write your module report: what you built, the public API, what you tested,
+Run the `scopeCheck` command from the claim output, undo what it lists, and
+run it again until it says ok. Write your module report: what you built, the public API, what you tested,
 known gaps, and every interface request. Your final answer is the
 structured result you were asked for.

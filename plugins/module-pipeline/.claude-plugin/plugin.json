@@ -1,10 +1,10 @@
 {
   "name": "module-pipeline",
   "displayName": "Module Pipeline",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Spec-driven multi-agent pipeline for game development: a Main Architect divides a game spec into a data layer, reusable systems that never reference each other and small glue modules, agents build them in parallel isolated worktrees under enforced write scopes, every accepted task is committed on a per-run branch, reviewers gate each stage, and rework runs close the loop.",
   "author": {
-    "name": "Nero"
+    "name": "spardanviro"
   },
   "homepage": "https://github.com/spardanviro/module-pipeline#readme",
   "repository": "https://github.com/spardanviro/module-pipeline",

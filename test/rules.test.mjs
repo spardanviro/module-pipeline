@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { RULE_TOPICS, checkRulesFile, validateManifest } from '../scripts/lib/manifest.mjs';
-import yaml from '../scripts/vendor/js-yaml.mjs';
+import { RULE_TOPICS, checkRulesFile, validateManifest } from '../plugins/module-pipeline/scripts/lib/manifest.mjs';
+import yaml from '../plugins/module-pipeline/scripts/vendor/js-yaml.mjs';
 import { DEFAULT_MANIFEST, PLUGIN_ROOT, RULES_TEXT, cli, git, makeAgentWorktree, makeProject, write } from './helpers.mjs';
 import { prepareArgs, runWorkflow } from './workflow-harness.mjs';
 

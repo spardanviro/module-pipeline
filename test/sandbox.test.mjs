@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { changedFiles, hasSandboxPlaceholders, isClean, isTrackable, listUncommitted } from '../scripts/lib/git.mjs';
+import { changedFiles, hasSandboxPlaceholders, isClean, isTrackable, listUncommitted } from '../plugins/module-pipeline/scripts/lib/git.mjs';
 import { cli, git, makeAgentWorktree, makeProject, write } from './helpers.mjs';
 
 const posix = process.platform !== 'win32';

@@ -1,6 +1,6 @@
 // Project-relative write scopes. An entry is a file ("src/a.gd") or a folder
 // written with a trailing slash ("src/player/") that covers everything below
-// it. The manifest validator, the PreToolUse hook and the audit all use these
+// it. The manifest validator, check-scope and the merge audit all use these
 // helpers so they agree on what "allowed" means.
 import path from 'node:path';
 import { canonicalPath } from './paths.mjs';

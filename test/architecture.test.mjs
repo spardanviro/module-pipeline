@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { validateManifest } from '../scripts/lib/manifest.mjs';
-import yaml from '../scripts/vendor/js-yaml.mjs';
+import { validateManifest } from '../plugins/module-pipeline/scripts/lib/manifest.mjs';
+import yaml from '../plugins/module-pipeline/scripts/vendor/js-yaml.mjs';
 import { RULES_TEXT, cli, makeAgentWorktree, makeProject, write } from './helpers.mjs';
 import { prepareArgs, runWorkflow } from './workflow-harness.mjs';
 
@@ -186,7 +186,7 @@ test('the glue task runs after the tasks it joins, and the report shows its shar
 });
 
 test('the planning skill, the schema and the agents carry the division by function', () => {
-  const read = (...parts) => fs.readFileSync(new URL(path.posix.join('..', ...parts), import.meta.url), 'utf8');
+  const read = (...parts) => fs.readFileSync(new URL(path.posix.join('..', 'plugins', 'module-pipeline', ...parts), import.meta.url), 'utf8');
   const plan = read('skills', 'plan', 'SKILL.md');
   assert.match(plan, /\*\*Divide the code by what it does\.\*\*[\s\S]*\*\*Size the project and form the tasks\.\*\*/, 'function first, size second');
   assert.match(plan, /never merge\s+systems to save an agent/);

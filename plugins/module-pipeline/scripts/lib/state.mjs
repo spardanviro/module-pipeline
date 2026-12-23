@@ -1,6 +1,6 @@
 // Pipeline state under <project>/.multiagent/pipeline/:
 //   runs/<runId>.json      task outcomes for a run (survives sessions)
-//   claims/<hash>.json     which task a worktree belongs to (read by the hook)
+//   claims/<hash>.json     which task a worktree belongs to (read by check-scope and the merge)
 //   patches/<run>/<task>.patch
 //   merge/<runId>/         detached worktree for commits while the main checkout is elsewhere
 //   lock                   serializes merges into the project
@@ -203,7 +203,7 @@ function readLock(lockPath) {
     host: holder.host || os.hostname(),
     pidns: holder.pidns ?? null,
     beats: holder.beats === true,
-    token: holder.token || text,
+    holderId: holder.holderId || text,
     ageMs, // time since the file was written or its holder last touched it
   };
 }
@@ -238,27 +238,16 @@ function lockIsStale(lock) {
   return lock.ageMs > (lock.beats ? LOCK_SILENT_MS : LOCK_STALE_MS);
 }
 
-const HEARTBEAT = `
-const { workerData } = require('node:worker_threads');
-const fs = require('node:fs');
-setInterval(() => {
-  try {
-    if (JSON.parse(fs.readFileSync(workerData.lockPath, 'utf8')).token === workerData.token) {
-      const now = new Date();
-      fs.utimesSync(workerData.lockPath, now, now);
-    }
-  } catch {}
-}, workerData.beatMs);
-`;
+const HEARTBEAT = new URL('./heartbeat.mjs', import.meta.url);
 
 /**
  * Touches the lock file every beatMs from another thread, because the thread
  * that holds the lock is busy in synchronous git calls. Null when threads are
  * not available; the lock then says it has no heartbeat.
  */
-function startHeartbeat(lockPath, token, beatMs) {
+function startHeartbeat(lockPath, holderId, beatMs) {
   try {
-    const worker = new Worker(HEARTBEAT, { eval: true, workerData: { lockPath, token, beatMs } });
+    const worker = new Worker(HEARTBEAT, { workerData: { lockPath, holderId, beatMs } });
     worker.on('error', () => {});
     worker.unref();
     return worker;
@@ -274,9 +263,9 @@ function startHeartbeat(lockPath, token, beatMs) {
 export function withLock(root, fn, { waitMs = LOCK_WAIT_MS, beatMs = LOCK_BEAT_MS } = {}) {
   const lockPath = path.join(pipelineDir(root), 'lock');
   fs.mkdirSync(path.dirname(lockPath), { recursive: true });
-  const token = `${process.pid}-${crypto.randomUUID()}`;
-  const heartbeat = startHeartbeat(lockPath, token, beatMs);
-  const holder = { pid: process.pid, host: os.hostname(), pidns: pidNamespace(), beats: Boolean(heartbeat), token, startedAt: new Date().toISOString() };
+  const holderId = `${process.pid}-${crypto.randomUUID()}`;
+  const heartbeat = startHeartbeat(lockPath, holderId, beatMs);
+  const holder = { pid: process.pid, host: os.hostname(), pidns: pidNamespace(), beats: Boolean(heartbeat), holderId, startedAt: new Date().toISOString() };
   const deadline = Date.now() + waitMs;
   try {
     for (;;) {
@@ -292,7 +281,7 @@ export function withLock(root, fn, { waitMs = LOCK_WAIT_MS, beatMs = LOCK_BEAT_M
           continue;
         }
         // Remove a stale lock only if it is still the one that was judged stale.
-        if (lockIsStale(lock) && readLock(lockPath)?.token === lock.token) {
+        if (lockIsStale(lock) && readLock(lockPath)?.holderId === lock.holderId) {
           fs.rmSync(lockPath, { force: true });
           continue;
         }
@@ -309,7 +298,7 @@ export function withLock(root, fn, { waitMs = LOCK_WAIT_MS, beatMs = LOCK_BEAT_M
       return fn();
     } finally {
       // Release only our own lock: after a takeover the file belongs to someone else.
-      if (readLock(lockPath)?.token === token) {
+      if (readLock(lockPath)?.holderId === holderId) {
         fs.rmSync(lockPath, { force: true });
       }
     }

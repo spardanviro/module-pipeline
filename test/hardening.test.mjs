@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import yaml from '../scripts/vendor/js-yaml.mjs';
+import yaml from '../plugins/module-pipeline/scripts/vendor/js-yaml.mjs';
 import { CLI, PLUGIN_ROOT, cli, git, makeAgentWorktree, makeProject, write } from './helpers.mjs';
 
 /** Runs the CLI without any global or system git config, so only the repo's own identity counts. */

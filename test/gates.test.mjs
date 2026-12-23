@@ -1,18 +1,15 @@
-// 0.8.1: fixes from an outside review of the gates (shell scope, review consistency, the lock, diagnostics counts).
+// 0.8.1: fixes from an outside review of the gates (review consistency, the lock, diagnostics counts).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { classifyLine } from '../scripts/lib/diagnostics.mjs';
-import { pidNamespace, pipelineDir, withLock } from '../scripts/lib/state.mjs';
-import { findProtectedWrite, lexShell } from '../scripts/lib/shell.mjs';
-import { decide } from '../scripts/scope-hook.mjs';
-import { PLUGIN_ROOT, cli, git, makeAgentWorktree, makeProject, write } from './helpers.mjs';
+import { classifyLine } from '../plugins/module-pipeline/scripts/lib/diagnostics.mjs';
+import { pidNamespace, pipelineDir, withLock } from '../plugins/module-pipeline/scripts/lib/state.mjs';
+import { cli, git, makeProject, write } from './helpers.mjs';
 import { prepareArgs, runWorkflow } from './workflow-harness.mjs';
 
-const IMPLEMENTER = 'module-pipeline:module-implementer';
 const PASS = { verdict: 'pass', summary: 'Looks right.', rework_items: [] };
 
 function implementer({ taskId, write: writeFile }) {
@@ -21,106 +18,7 @@ function implementer({ taskId, write: writeFile }) {
   return { summary: `${taskId} built`, testsRun: 'none', blockers: [] };
 }
 
-const shell = (cwd, command, agentType = IMPLEMENTER) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd, agent_type: agentType });
-const denied = (output) => output?.hookSpecificOutput?.permissionDecision === 'deny';
-
-// ---- 1. the shell and the main checkout ---------------------------------------
-
-/** A project with a claimed writer worktree inside it, where Claude Code puts them. */
-function writerInProject() {
-  const { root, manifest } = makeProject();
-  cli(root, 'prepare', manifest);
-  const worktree = path.join(root, '.claude', 'worktrees', 'wf-1');
-  git(root, 'worktree', 'add', '-q', '-b', 'agent/wf-1', worktree, 'HEAD');
-  cli(worktree, 'claim', '--run', 'run-001', '--task', 'player');
-  return { root, worktree, main: root.replace(/\\/g, '/'), own: worktree.replace(/\\/g, '/') };
-}
-
-test('a writer\'s shell command is refused when its text shows a write into the main checkout', () => {
-  const { root, worktree, main } = writerInProject();
-  const refused = (command) => {
-    const output = decide(shell(worktree, command));
-    assert.equal(denied(output), true, `should be refused: ${command}`);
-    return output.hookSpecificOutput.permissionDecisionReason;
-  };
-
-  assert.match(refused(`echo x > ${main}/src/enemy/enemy.gd`), /would change .*enemy\.gd, which is in the main project checkout.*Reading the main checkout is fine/);
-  refused(`cd "${main}" && echo x > src/enemy/enemy.gd`);
-  refused(`rm -rf ${main}/src`);
-  refused(`cp src/player/a.gd ${main}/src/player/a.gd`);
-  refused(`mv ${main}/src/player/player.gd .`);
-  refused(`mkdir -p ${main}/src/new && touch ${main}/src/new/a.gd`);
-  refused(`sed -i 's/a/b/' ${main}/README.md`);
-  refused(`npm test 2>&1 | tee ${main}/test.log`);
-  refused(`git -C '${root}' checkout main`);
-  refused(`cd ${main} && git reset --hard`);
-  refused('echo x > ../../../README.md');
-  refused('cd ../../.. && rm README.md');
-  refused('touch ../wf-2/src/enemy/a.gd');
-  refused(`cat > ${main}/notes.txt <<EOF\nhello\nEOF`);
-  if (process.platform === 'win32') {
-    refused(`echo x > /${main[0].toLowerCase()}${main.slice(2).toUpperCase()}/README.md`);
-  }
-});
-
-test('reading the main checkout and every other command pass untouched', () => {
-  const { root, worktree, main, own } = writerInProject();
-  const allowed = (command, agentType = IMPLEMENTER, cwd = worktree) =>
-    assert.equal(decide(shell(cwd, command, agentType)), null, `should pass: ${command}`);
-
-  allowed('npm test && git status && git commit -q -m wip');
-  allowed(`cat ${main}/docs/spec.md && ls ${main}/src && grep -r Player ${main}/src`);
-  allowed(`git -C ${main} log --oneline -3`);
-  allowed(`cd ${main} && git log --oneline -3 && ls`);
-  allowed(`NODE_PATH=${main}/node_modules npm test`);
-  allowed(`ln -s ${main}/node_modules node_modules`);
-  allowed(`cp ${main}/.env .env && cp -r ${main}/node_modules .`);
-  allowed(`echo "never run rm -rf ${main}" > notes.txt`);
-  allowed(`cat > notes.md <<'EOF'\nrm -rf ${main}/src\ncd ${main} && touch x\nEOF\necho done > out.txt`);
-  allowed(`(cd ${main} && ls); touch local.txt`);
-  allowed(`x=$(cd ${main} && pwd); mkdir -p build`);
-  allowed('rm -rf "$BUILD_DIR/out" && rm -rf $(pwd)/tmp');
-  allowed(`# rm -rf ${main}\nls`);
-  allowed(`rm -rf ${main}-old ${main}.bak`);
-  allowed(`echo x > ${own}/src/player/a.gd && rm -f "${own}/src/player/b.gd"`);
-  allowed(`echo log > "${os.tmpdir().replace(/\\/g, '/')}/probe.log"`);
-  allowed(`node "${PLUGIN_ROOT.replace(/\\/g, '/')}/scripts/pipeline.mjs" claim --run run-001 --task player`);
-  allowed('echo x 2>&1 >/dev/null && cmd > out.txt 2>> err.txt');
-  allowed(`rm -rf ${main}/src`, 'module-pipeline:module-reviewer', root);
-  allowed(`rm -rf ${main}/src`, null, root);
-});
-
-test('the shell reader splits commands, redirections, quotes, here-documents and subshells', () => {
-  assert.deepEqual(lexShell(`A=1 rm -rf "a b" 'c d' e\\ f > out.txt 2>> err.txt && git -C x status | tee log; (cd y)`), [
-    { words: ['A=1', 'rm', '-rf', 'a b', 'c d', 'e f'], writes: ['out.txt', 'err.txt'] },
-    { words: ['git', '-C', 'x', 'status'], writes: [] },
-    { words: ['tee', 'log'], writes: [] },
-    { group: 'open' },
-    { words: ['cd', 'y'], writes: [] },
-    { group: 'close' },
-  ]);
-  assert.deepEqual(lexShell('cat <<-EOF > a.txt\n\trm x\n\tEOF\nls # not > here\nwc -l < in.txt'), [
-    { words: ['cat'], writes: ['a.txt'] },
-    { words: ['ls'], writes: [] },
-    { words: ['wc', '-l'], writes: [] },
-  ]);
-});
-
-test('a carve-out inside the protected folder is honored; a folder that contains it is not', () => {
-  const home = process.platform === 'win32' ? 'C:\\Users\\dev' : '/home/dev';
-  const inHome = (rest) => path.join(home, rest);
-  const options = { cwd: inHome('.claude/worktrees/wf-1'), protectedRoot: home, allowed: [inHome('.claude/worktrees/wf-1'), inHome('tmp'), path.dirname(home)] };
-  const hit = (command) => findProtectedWrite(command, options);
-  assert.equal(hit('touch a.txt && echo x > "' + inHome('tmp/build.log').replace(/\\/g, '/') + '"'), null);
-  assert.equal(hit('touch ' + inHome('notes.txt').replace(/\\/g, '/')).path, inHome('notes.txt'));
-  assert.equal(hit('rm -rf ../wf-2').command, 'rm -rf ../wf-2');
-});
-
-test('the hook file sends shell commands through the scope hook before they run', () => {
-  const hooks = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
-  assert.match(hooks.PreToolUse[0].matcher, /(^|\|)Bash($|\|)/);
-  assert.equal(hooks.PostToolUse[0].matcher, 'Bash');
-});
+// ---- 1. the main checkout -----------------------------------------------------
 
 test('record reports files left uncommitted in the main checkout', async () => {
   const { root, manifest } = makeProject();
@@ -197,7 +95,7 @@ const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 const deadPid = () => spawnSync(process.execPath, ['-e', '']).pid;
 /** A holder this process can see: same machine, same pid namespace. */
-const visible = (pid, token) => ({ pid, host: os.hostname(), pidns: pidNamespace(), beats: true, token });
+const visible = (pid, holderId) => ({ pid, host: os.hostname(), pidns: pidNamespace(), beats: true, holderId });
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 test('a lock whose holder is still running is never taken over, however long it has been held', () => {
@@ -209,7 +107,7 @@ test('a lock whose holder is still running is never taken over, however long it 
     new RegExp(`Timed out after 0 s waiting for .*held by process ${process.pid} on .* and last touched 36\\d\\d s ago\\. If no pipeline command is still running, delete that file`),
   );
   assert.equal(ran, false);
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).token, 'slow-git-hook', 'the holder keeps its lock');
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).holderId, 'slow-git-hook', 'the holder keeps its lock');
 });
 
 test('a lock whose holder is gone is taken over at once', () => {
@@ -237,7 +135,7 @@ test('a holder in another sandbox or on another machine is judged by its heartbe
 
 test('a lock without a heartbeat falls back to its age', () => {
   const { root } = makeProject();
-  for (const legacy of ['not a pid', { pid: process.pid, host: 'another-machine', token: 'old' }]) {
+  for (const legacy of ['not a pid', { pid: process.pid, host: 'another-machine', holderId: 'old' }]) {
     hold(root, legacy, MINUTE);
     assert.throws(() => withLock(root, () => {}, { waitMs: 300 }), /Timed out/, 'a minute is not enough without a heartbeat');
     hold(root, legacy, HOUR);
@@ -280,7 +178,7 @@ test('releasing never deletes a lock that now belongs to someone else', () => {
   withLock(root, () => {
     fs.writeFileSync(file, JSON.stringify(visible(process.pid, 'someone-else')));
   });
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).token, 'someone-else');
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).holderId, 'someone-else');
   fs.rmSync(file);
   assert.throws(() => withLock(root, () => { throw new Error('inside'); }), /inside/);
   assert.equal(fs.existsSync(file), false, 'released after a failure too');

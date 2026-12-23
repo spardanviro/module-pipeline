@@ -7,6 +7,7 @@
 //   prepare <manifest> [--stage integration]  check the project, return pending waves / the integration task,
 //                                             the stage's workflow script (copied into the project) and its args
 //   claim --run <id> --task <id>              (inside an agent worktree) bind the worktree to a task, print the task
+//   check-scope                               (inside a claimed worktree) list changes the merge would reject
 //   integrate-task --run <id> --task <id>     audit a task's worktree and commit its changes on the run branch
 //   diagnostics --run <id>                    run the manifest's compile and test commands on the run branch
 //   record --from <workflow-output-file>      after a stage's workflow: run the module stage's diagnostics, write
@@ -664,9 +665,39 @@ function cmdClaim({ flags }) {
     worktree: claim.worktree,
     base: claim.base,
     syncedToRunBranch: synced,
+    scopeCheck: `node "${fileURLToPath(import.meta.url)}" check-scope`,
     task: taskInfo(task),
     sharedLayer: sharedFolders(manifest, taskId),
     rules: manifest.sharedLayer?.rules || null,
+  };
+}
+
+/**
+ * The merge audit, for the agent itself: which of its changes are outside the
+ * task's scope, while it can still undo them. Changes nothing.
+ */
+function cmdCheckScope() {
+  const gitInfo = findGitRoot(process.cwd());
+  if (!gitInfo?.isLinkedWorktree) {
+    throw new Error('check-scope must run inside the isolated git worktree the agent was started in.');
+  }
+  const claim = readClaim(projectRootForWorktree(gitInfo), gitInfo.root);
+  if (!claim) {
+    throw new Error('This worktree is not claimed yet. Run the claim command first.');
+  }
+  const { inScope, violations } = auditChanges(changedFiles(claim.worktree, claim.base), claim.allowedFiles, claim.generatedFiles || []);
+  if (!violations.length) {
+    return { ok: true, task: claim.taskId, inScope: inScope.length };
+  }
+  return {
+    ok: false,
+    task: claim.taskId,
+    violations,
+    allowedFiles: claim.allowedFiles,
+    error:
+      `These changes are outside what task ${claim.taskId} may write. If they stay, the whole task is rejected at merge. Undo them now: ` +
+      `restore files that existed before with \`git checkout ${claim.base.slice(0, 12)} -- <path>\`, and delete new files ` +
+      `(\`git rm -f <path>\` if you committed them). If the project really needs such a change, describe it in ${claim.interfaceRequest} instead.`,
   };
 }
 
@@ -1200,6 +1231,7 @@ const COMMANDS = {
   'commit-planning': cmdCommitPlanning,
   prepare: cmdPrepare,
   claim: cmdClaim,
+  'check-scope': cmdCheckScope,
   'integrate-task': cmdIntegrateTask,
   diagnostics: cmdDiagnostics,
   record: cmdRecord,

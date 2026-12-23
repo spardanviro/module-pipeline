@@ -183,7 +183,7 @@ test('record hands over nothing when the module stage did not pass, has no integ
 });
 
 test('the run skill starts the integration from the fields record prints, and can be told to stop before it', async () => {
-  const skill = fs.readFileSync(new URL('../skills/run/SKILL.md', import.meta.url), 'utf8');
+  const skill = fs.readFileSync(new URL('../plugins/module-pipeline/skills/run/SKILL.md', import.meta.url), 'utf8');
   const { root, output } = await moduleStage(DEFAULT_MANIFEST);
   const { continueWith } = cli(root, 'record', '--from', output).json;
   // Every field of the hand-over the skill names is one record really prints.

@@ -56,7 +56,7 @@ of something a prompt merely asks for:
 | Problem | What the plugin does |
 | --- | --- |
 | Agents overwrite each other | Every module owns exactly one folder. The manifest is rejected if two modules own the same or nested folders. |
-| An agent reaches outside its area | A `PreToolUse` hook blocks edits outside the module's allowed files *while the agent works*, and refuses a shell command whose text shows a write into the main checkout. After every shell command the agent is told about any file it left outside its scope, and an audit rejects whatever is still there before merging. This guards what gets merged; it is not a sandbox (see [What the scope guard guarantees](#what-the-scope-guard-guarantees)). |
+| An agent reaches outside its area | Each agent works in its own git worktree and checks its own changes against its task's files before it finishes. The merge then audits the diff and refuses the whole module if anything is out of scope, so such a change never reaches the run branch. This guards what gets merged; it is not a sandbox (see [What the scope guard guarantees](#what-the-scope-guard-guarantees)). |
 | Engine files trip the scope check | Files the engine writes on its own (Godot `.uid` and `.import` files, caches) can be listed as generated; outside a module's scope they are dropped instead of failing the module. |
 | Changes are hard to trace or undo | Each accepted module is one commit on a dedicated run branch, `multiagent-runs/<run-id>`. Your main branch is never touched. |
 | Agents work from stale or invisible state | Planning output must be committed before a run. Every agent is moved to the run branch tip when it starts, so later waves see the modules merged before them. |
@@ -104,9 +104,9 @@ is not tuned for other kinds of software.
   are merged.
 - **Enforces write scopes.** Before writing anything, each agent must *claim*
   its worktree for its task, which also moves the worktree to the run branch
-  tip. After that, the hook only lets it edit its own folder, its test folder
-  and its report files, refuses a shell command that would change the main checkout,
-  and warns it after any shell command that left a file outside its scope.
+  tip. It may change its own folder, its test folder and its report files.
+  Before it finishes it runs `check-scope`, which lists every change outside
+  them, and undoes those.
 - **Audits and commits.** When an agent finishes, its reviewer runs the merge:
   the diff is checked against its scope. In-scope work is applied and committed on the run branch, with your
   git hooks still running. Generated files outside the scope are dropped.
@@ -167,7 +167,7 @@ flowchart TD
     M -->|you approve| B[commit on branch<br/>multiagent-runs/run-001]
     B --> R["/module-pipeline:run"]
     subgraph wave [each dependency wave, modules in parallel]
-        I[module agent<br/>isolated worktree] --> C[claim + scoped writes<br/>hooks enforce and warn]
+        I[module agent<br/>isolated worktree] --> C[claim + scoped writes<br/>agent checks its own scope]
         C --> A[scope audit<br/>generated files dropped]
         A -->|in scope| K[reviewer commits it<br/>on the run branch]
         A -->|out of scope| V[violation<br/>worktree kept]
@@ -769,7 +769,7 @@ leftover worktrees.
 ## Files it writes
 
 For the complete list of what the plugin runs, reads, writes and deletes
-(every git subcommand, both hooks, and what it never does, such as network
+(every git subcommand, and what it never does, such as network
 requests), see
 [What this plugin runs, reads and writes](plugins/module-pipeline/README.md#what-this-plugin-runs-reads-and-writes).
 
@@ -790,24 +790,20 @@ requests), see
 ## What the scope guard guarantees
 
 The guarantee is about what reaches the run branch: **only changes inside a
-task's allowed files are merged.** Three checks stand behind it.
+task's allowed files are merged.** Two checks stand behind it.
 
-- Before an Edit or Write, a hook refuses a path outside the task's files.
-- Before a shell command, a hook reads its text and refuses it when it shows
-  a write into the main checkout or another agent's worktree: a redirection,
-  a file-changing command (`rm`, `mv`, `cp`, `mkdir`, `touch`, `tee`,
-  `sed -i` and the like) or a mutating git command aimed there, by absolute
-  path, through `..`, or after a `cd`. Reading there is never refused. After
-  a shell command, the agent is told about files it left outside its scope in
-  its worktree.
+- Before it finishes, each agent runs `check-scope`: the same audit the merge
+  does, listing its out-of-scope changes while it can still undo them.
 - Before merging, the CLI audits the worktree's diff and refuses the whole
   task if anything is out of scope.
 
-It is not a sandbox, and no hook can be one. A hook sees a command's text
-before it runs, not what the program does: `node build.js` or a path held in
-a variable can write anywhere your user account can, and the text does not
-show it. Reviewers are read-only by instruction, not by enforcement. Such a
-write never gets merged, but it does land on your disk.
+It is not a sandbox, and nothing the plugin does stops a write while it
+happens. An agent that goes wrong can write anywhere your user account can,
+the main checkout included. Reviewers are read-only by instruction, not by
+enforcement. Such a write never gets merged, but it does land on your disk.
+(Up to 0.12.0 two hooks refused such edits as they happened. They were
+removed for the Anthropic plugin directory, which accepts only hooks its
+validator can read through; see the changelog.)
 
 What else stands in the way, and what does not (checked on Claude Code
 2.1.284 on Windows with a probe agent in a worktree):
@@ -817,7 +813,7 @@ What else stands in the way, and what does not (checked on Claude Code
   redirected there by `--git-dir` or a `cd`.
 - It does not stop a shell redirection or a script from writing into the main
   checkout by absolute path; both succeeded in the probe. So did writes to
-  the home and temp folders. This is the gap the hook above narrows.
+  the home and temp folders. Only the Bash sandbox below closes this gap.
 - After every stage, `record` lists files left uncommitted in the main
   checkout while it is on the run branch. No pipeline merge writes those, so
   they come from a build or test command, an agent's shell, or your own edits.
@@ -849,7 +845,8 @@ Writes outside the project (the home folder, other repositories, the Windows
 drive) fail with "Read-only file system" for the session and every agent.
 Nothing else changes: plan, run, integrate and finish work as usual. The main
 checkout is the session's working directory, so an agent's shell can still
-write there; the hooks and the merge audit above remain the guard for that.
+write there. The merge audit keeps such a change out of the run branch, and
+`record` lists it; the strict setup below prevents it.
 
 **Strict: also make the main checkout's sources read-only.** Add the paths to
 protect:
@@ -1008,10 +1005,10 @@ once you are done with it.
 (add `--branches` after merging) to remove kept worktrees, stale claims, merge
 worktrees and merged run branches.
 
-**The hook denies every write.** Agents must run the `claim` step first; the
-implementer prompt tells them to. If it keeps happening, check that the agent is
-running inside a worktree (`isolation: 'worktree'`) and not in your main
-checkout.
+**`check-scope` or the merge says the worktree is not claimed.** Agents must
+run the `claim` step first; the implementer prompt tells them to. If it keeps
+happening, check that the agent is running inside a worktree
+(`isolation: 'worktree'`) and not in your main checkout.
 
 **Agents keep asking for permission to run tests.** Add the test and build
 commands to `permissions.allow` in the project's `.claude/settings.json` (see
@@ -1114,12 +1111,10 @@ plugins/module-pipeline/
   skills/                              the seven /module-pipeline:* commands
   agents/                              implementer, integrator, patcher, module and system reviewers
   workflows/                           implement-modules.js, integrate-system.js, patch-run.js
-  hooks/hooks.json                     PreToolUse scope guard (writes and shell), PostToolUse shell check
-  scripts/pipeline.mjs                 CLI: validate, commit-planning, prepare, claim,
+  scripts/pipeline.mjs                 CLI: validate, commit-planning, prepare, claim, check-scope,
                                        integrate-task, diagnostics, record, status, clean, finish
-  scripts/scope-hook.mjs               both hooks
-  scripts/lib/                         manifest, scope, shell, git, state, diagnostics, report
-  test/                                node:test suites and a workflow harness
+  scripts/lib/                         manifest, scope, git, state, heartbeat, diagnostics, report
+test/                                  node:test suites and a workflow harness
 ```
 
 Run the tests (Node 22 or newer; no install step needed, js-yaml is vendored):

@@ -2,10 +2,9 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import { handle } from '../scripts/scope-hook.mjs';
-import { validateManifest } from '../scripts/lib/manifest.mjs';
-import yaml from '../scripts/vendor/js-yaml.mjs';
-import { cli, git, makeAgentWorktree, makeProject, write } from './helpers.mjs';
+import { validateManifest } from '../plugins/module-pipeline/scripts/lib/manifest.mjs';
+import yaml from '../plugins/module-pipeline/scripts/vendor/js-yaml.mjs';
+import { cli, git, makeProject, write } from './helpers.mjs';
 import { prepareArgs, runWorkflow } from './workflow-harness.mjs';
 
 const PATCH_MANIFEST = (maxLines = 40) => `version: 1
@@ -193,20 +192,4 @@ test('an unresolved item makes the patch run require rework', async () => {
   });
   assert.equal(result.status, 'rework_required');
   assert.deepEqual(result.blockingItems.map((item) => [item.task, item.issue_id]), [['patch', 'PATCH-1']]);
-});
-
-test('the scope hook guards the patcher like the other writers', () => {
-  const { root, manifest } = patchProject();
-  cli(root, 'prepare', manifest);
-  const worktree = makeAgentWorktree(root, 'patcher');
-  cli(worktree, 'claim', '--run', 'run-001-r1', '--task', 'patch');
-  const input = (file) => ({
-    hook_event_name: 'PreToolUse',
-    agent_type: 'module-pipeline:patcher',
-    cwd: worktree,
-    tool_name: 'Write',
-    tool_input: { file_path: path.join(worktree, file) },
-  });
-  assert.equal(handle(input('src/hud/hud.gd')), null);
-  assert.equal(handle(input('src/enemy/enemy.gd')).hookSpecificOutput.permissionDecision, 'deny');
 });

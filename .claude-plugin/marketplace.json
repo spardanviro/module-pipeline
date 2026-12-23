@@ -2,7 +2,7 @@
   "name": "multiagent-system",
   "description": "Local marketplace for the module-pipeline plugin.",
   "owner": {
-    "name": "Nero"
+    "name": "spardanviro"
   },
   "plugins": [
     {

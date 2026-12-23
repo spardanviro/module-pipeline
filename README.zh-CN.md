@@ -48,7 +48,7 @@ module-pipeline 把这些都变成由工具强制执行的规则，而不是只�
 | 问题 | 插件的做法 |
 | --- | --- |
 | 智能体互相覆盖代码 | 每个模块只拥有一个文件夹。两个模块拥有相同或嵌套的文件夹时，manifest 校验直接失败。 |
-| 智能体越界修改 | `PreToolUse` hook 在智能体**工作过程中**拦截它对允许范围之外文件的编辑，并拒绝文本里能看出要写主工作区的 shell 命令。每条 shell 命令执行后，只要留下了越界文件，智能体会立刻收到提醒；合并前的审计会拒绝仍然存在的越界文件。这保证的是“什么能被合并”，不是沙箱（见[写入范围守卫保证什么](#写入范围守卫保证什么)）。 |
+| 智能体越界修改 | 每个智能体在自己的 git worktree 里工作，交活前先自查改动有没有超出任务范围。合并时再审计一遍，只要有越界内容就拒绝整个模块，所以越界改动进不了运行分支。这保证的是“什么能被合并”，不是沙箱（见[写入范围守卫保证什么](#写入范围守卫保证什么)）。 |
 | 引擎自动生成的文件触发越界 | 引擎自己写出的文件（Godot 的 `.uid`、`.import` 文件、各种缓存）可以登记为生成文件；它们出现在模块范围之外时会被丢弃，而不是让整个模块失败。 |
 | 改动难以追溯和撤销 | 每个通过的模块是专用运行分支 `multiagent-runs/<run-id>` 上的一个提交，你的主分支不会被动到。 |
 | 智能体基于过期或看不到的状态工作 | 运行前必须先提交规划产物。每个智能体开始时都会被移到运行分支的最新提交，所以后面批次的模块能看到之前已合并的模块。 |
@@ -80,8 +80,8 @@ module-pipeline 把这些都变成由工具强制执行的规则，而不是只�
   git worktree 里工作。任务分**批次**（wave）运行：先是共享层，然后所有装着系统的任务同时进行（它们互不依赖），
   最后是胶水任务，每个胶水任务等它要连接的任务都合并后才开始。
 - **强制限定写入范围。** 每个智能体写任何东西之前，必须先为自己的任务**认领**（claim）所在的 worktree，
-  认领时 worktree 会被移到运行分支的最新提交。之后 hook 只允许它编辑自己的文件夹、测试文件夹和报告文件，
-  拒绝会改动主工作区的 shell 命令；任何 shell 命令留下了越界文件，它都会立刻收到提醒。
+  认领时 worktree 会被移到运行分支的最新提交。它可以改自己的文件夹、
+  测试文件夹和报告文件。交活前它会运行 `check-scope`，列出范围外的改动并撤销。
 - **审计并提交。** 智能体完成后，由它的审查者执行合并：改动按写入范围逐一核对。范围内的改动被应用并提交到运行分支（你项目
   的 git hooks 照常运行）；范围外的生成文件被丢弃；其他越界改动被拒绝，worktree 保留下来供你检查。
 - **审查每个任务。** 只读审查者检查验收标准、接口契约、测试和明显的缺陷，还要检查有没有系统引用了别的系统、
@@ -119,7 +119,7 @@ flowchart TD
     M -->|你确认| B[提交到分支<br/>multiagent-runs/run-001]
     B --> R["/module-pipeline:run"]
     subgraph wave [每个依赖批次，模块并行]
-        I[模块智能体<br/>独立 worktree] --> C[认领 + 受限写入<br/>hook 拦截并提醒]
+        I[模块智能体<br/>独立 worktree] --> C[认领 + 范围内写入<br/>交活前自查范围]
         C --> A[范围审计<br/>丢弃生成文件]
         A -->|范围内| K[审查者提交到运行分支]
         A -->|越界| V[violation<br/>保留 worktree]
@@ -606,7 +606,7 @@ git switch main && git merge --no-ff multiagent-runs/run-001-r1
 
 ## 插件会写哪些文件
 
-插件会运行、读取、写入和删除的全部内容（每个用到的 git 子命令、两个 hook，以及它不会做的事，比如联网），
+插件会运行、读取、写入和删除的全部内容（每个用到的 git 子命令，以及它不会做的事，比如联网），
 见插件 README 的 [What this plugin runs, reads and writes](plugins/module-pipeline/README.md#what-this-plugin-runs-reads-and-writes)。
 
 | 路径 | 内容 | 是否进入 git |
@@ -625,18 +625,14 @@ git switch main && git merge --no-ff multiagent-runs/run-001-r1
 
 ## 写入范围守卫保证什么
 
-它保证的是什么能进入运行分支：**只有任务允许范围内的改动会被合并。** 背后有三道检查：
+它保证的是什么能进入运行分支：**只有任务允许范围内的改动会被合并。** 背后有两道检查：
 
-- Edit 或 Write 之前，hook 拒绝范围外的路径。
-- shell 命令执行之前，hook 读取命令文本，只要能看出它要写主工作区或别的智能体的 worktree 就拒绝：重定向、
-  改文件的命令（`rm`、`mv`、`cp`、`mkdir`、`touch`、`tee`、`sed -i` 等），或指向那里的会改动仓库的 git 命令；
-  不管是用绝对路径、用 `..`，还是先 `cd` 过去。只读操作从不拒绝。执行之后，如果在自己的 worktree 里留下了
-  越界文件，智能体会收到提醒。
+- 交活之前，每个智能体运行 `check-scope`：和合并时同样的审计，趁还能撤销，列出自己越界的改动。
 - 合并之前，命令行脚本审计 worktree 的改动，只要有越界内容就拒绝整个任务。
 
-它不是沙箱，任何 hook 都做不成沙箱。hook 看到的是命令执行前的文本，看不到程序实际做了什么：`node build.js`
-或者放在变量里的路径，可以写到你的账户能写的任何地方，而文本里看不出来。审查者的“只读”也只是指令要求，
-没有强制手段。这类写入不会被合并，但会落在你的磁盘上。
+它不是沙箱，插件也不会在写入发生的当下拦住它。智能体一旦出错，可以写到你的账户能写的任何地方，包括主工作区。
+审查者的“只读”也只是指令要求，没有强制手段。这类写入不会被合并，但会落在你的磁盘上。（0.12.0 及以前有两个 hook
+会当场拒绝这类修改。Anthropic 插件目录只接受校验器能读透的 hook，所以去掉了，见更新日志。）
 
 还有哪些东西在拦、哪些没在拦（在 Windows 上的 Claude Code 2.1.284 里，用一个运行在 worktree 中的探测智能体
 实测）：
@@ -644,7 +640,7 @@ git switch main && git merge --no-ff multiagent-runs/run-001-r1
 - Claude Code 自己会拒绝 worktree 智能体执行 `git -C <主工作区>`。它的文档说，对主工作区的 Edit、Write，以及
   用 `--git-dir` 或 `cd` 把 git 指向主工作区，也会被拒绝。
 - 它不拦 shell 重定向或脚本用绝对路径写进主工作区，实测两种都写成功了；写用户主目录和临时目录也成功了。
-  上面的 hook 缩小的就是这个缺口。
+  只有下面的 Bash 沙箱能堵上这个缺口。
 - 每个阶段结束后，`record` 会列出主工作区（位于运行分支时）里未提交的文件。流水线的合并不会留下这类文件，
   所以它们来自构建或测试命令、某个智能体的 shell，或你自己的修改。
 
@@ -669,7 +665,7 @@ git switch main && git merge --no-ff multiagent-runs/run-001-r1
 
 往项目之外写（用户主目录、别的仓库、Windows 盘）会失败，报“Read-only file system”，主会话和所有智能体都
 一样。其他都不变：规划、运行、集成、收尾照常进行。主工作区就是会话的工作目录，所以智能体的 shell 仍然能写
-它；这部分还是靠上面的 hook 和合并前的审计来把关。
+它。合并前的审计会把这类改动挡在运行分支之外，`record` 会把它列出来；要从源头防住，用下面的严格模式。
 
 **严格模式：再把主工作区的源码设为只读。** 加上要保护的路径：
 
@@ -774,7 +770,7 @@ git switch main && git merge --no-ff multiagent-runs/run-001-r1
 **残留的 worktree 和分支越来越多。** 运行 `/module-pipeline:clean`（合并之后加上 `--branches`），清理
 保留的 worktree、失效的认领记录、合并用的 worktree 和已合并的运行分支。
 
-**hook 拒绝了所有写入。** 智能体必须先执行 `claim` 认领步骤，实现者的提示词里已经要求这样做。如果反复
+**`check-scope` 或合并提示 worktree 没有认领。** 智能体必须先执行 `claim` 认领步骤，实现者的提示词里已经要求这样做。如果反复
 出现，检查智能体是否运行在 worktree 里（`isolation: 'worktree'`），而不是在你的主工作区。
 
 **智能体总是请求运行测试的权限。** 把测试和构建命令加到项目 `.claude/settings.json` 的
@@ -853,12 +849,10 @@ plugins/module-pipeline/
   skills/                              七个 /module-pipeline:* 命令
   agents/                              实现者、集成者、补丁智能体、模块审查者、系统审查者
   workflows/                           implement-modules.js、integrate-system.js、patch-run.js
-  hooks/hooks.json                     PreToolUse 写入范围守卫（写文件和 shell）、PostToolUse shell 检查
-  scripts/pipeline.mjs                 CLI：validate、commit-planning、prepare、claim、
+  scripts/pipeline.mjs                 CLI：validate、commit-planning、prepare、claim、check-scope、
                                        integrate-task、diagnostics、record、status、clean、finish
-  scripts/scope-hook.mjs               两个 hook 的实现
-  scripts/lib/                         manifest、scope、shell、git、state、diagnostics、report
-  test/                                node:test 测试和 workflow 模拟器
+  scripts/lib/                         manifest、scope、git、state、heartbeat、diagnostics、report
+test/                                  node:test 测试和 workflow 模拟器
 ```
 
 运行测试（需要 Node 22 或更新版本；不需要安装步骤，js-yaml 已内置在仓库里）：

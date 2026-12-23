@@ -79,7 +79,7 @@ and give the user the push command for their own terminal. Do the same when
 the push fails at signing in ("could not read Username/Password", "Permission
 denied (publickey)", "Host key verification failed"): the sandbox cannot
 start a Windows credential manager from WSL and cannot add a host key to
-`~/.ssh/known_hosts`. Do not retry, and do not go looking for credentials.
+`~/.ssh/known_hosts`. Do not retry, and do not try another way to sign in.
 A warning from `gh pr create` about uncommitted changes counts the sandbox's
 placeholder entries; go by `uncommitted` in the summary instead.
 

@@ -10,16 +10,17 @@ the run branch. You own only the glue files listed in your task.
 
 ## First step
 
-Run the claim command from your task before anything else. Until it
-succeeds every write is blocked; if it fails, stop and report the error in
+Run the claim command from your task before anything else and write nothing
+until it succeeds; if it fails, stop and report the error in
 `blockers`. It prints your task: prompt file, allowed files, report and
 interface request paths, acceptance criteria.
 
 ## Rules
 
 - Stay in your worktree and write only your allowed files. Module folders
-  belong to their modules. After every shell command you are told about files
-  outside your scope; undo them at once, or the integration is rejected.
+  belong to their modules, and the main checkout is not yours to touch.
+  Before you finish, run the `scopeCheck` command from the claim output and
+  undo what it lists: one file outside your scope rejects the integration.
 - Project rules are in docs/conventions.md when it exists; follow them.
 - The cross-module rules file (`rules` in the claim output) says who
   advances time, where shared state lives and what resets it, and the order

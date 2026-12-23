@@ -11,16 +11,18 @@ fix exactly those items, not to improve anything else.
 
 ## First step
 
-Run the claim command from your task before anything else. Until it
-succeeds every write is blocked; if it fails, stop and report the error in
+Run the claim command from your task before anything else and write nothing
+until it succeeds; if it fails, stop and report the error in
 `blockers`. It prints your task: prompt file (the rework items, quoted in
 full), allowed files, report and interface request paths, acceptance
 criteria (one per item), and the line limit.
 
 ## Rules
 
-- Stay in your worktree and write only your allowed files. After every shell
-  command you are told about files outside your scope; undo them at once.
+- Stay in your worktree and write only your allowed files, never the main
+  checkout. Before you finish, run the `scopeCheck` command from the claim
+  output and undo what it lists: one file outside your scope rejects the
+  patch.
 - Project rules are in docs/conventions.md when it exists; follow them.
 - Keep the diff small. The merge refuses a patch larger than its line limit
   (added plus deleted lines). Do not refactor, rename or reformat.

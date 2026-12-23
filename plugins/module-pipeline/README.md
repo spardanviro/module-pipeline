@@ -42,19 +42,14 @@ multi-agent build:
 - **One folder, one owner.** The manifest is rejected if two modules own the
   same or nested folders, or if any other task lists a path inside a module's
   folder.
-- **Write scopes are enforced while agents work.** A `PreToolUse` hook blocks
-  Edit/Write/MultiEdit/NotebookEdit by pipeline agents outside their task's
-  allowed files, and blocks every write until the agent has claimed its
-  worktree. It also refuses a shell command whose text shows a write into
-  the main checkout (reading there is never refused). A
-  `PostToolUse` hook checks the worktree after every shell command and tells
-  the agent about out-of-scope files so it can undo them. Whatever is still
-  out of scope at merge time is caught by the audit: the module is not merged
-  and its worktree is kept.
+- **Only in-scope changes are merged.** Each agent works in its own git
+  worktree. Before it finishes it runs `check-scope`, which lists the changes
+  outside its task's files so it can undo them. The merge audits the diff
+  again: if anything is still out of scope, the module is not merged and its
+  worktree is kept.
 - **A merge gate, not a sandbox.** The guarantee is that only in-scope
-  changes reach the run branch. A shell command can still write outside the
-  agent's worktree in a way its text does not show (a script, a path in a
-  variable); that write is never merged, but it lands on disk. `record` lists files left uncommitted
+  changes reach the run branch. Nothing stops an agent from writing outside
+  its worktree; that write is never merged, but it lands on disk. `record` lists files left uncommitted
   in the main checkout after each stage. Confining an agent's shell takes
   Claude Code's Bash sandbox (macOS, Linux and WSL2; not native Windows).
 - **Works under the Bash sandbox.** With `sandbox.enabled` the pipeline runs
@@ -95,8 +90,7 @@ multi-agent build:
 - **Reruns are incremental.** Merged modules are recorded in
   `.multiagent/pipeline/runs/<run-id>.json` and skipped next time.
 
-The hooks only act on the plugin's own `module-implementer`, `integrator` and
-`patcher` agents; other sessions and agents are never affected.
+The plugin installs no hooks: other sessions and agents are never affected.
 
 ## Model and thinking effort
 
@@ -162,7 +156,7 @@ its own.
 
 - **`node <plugin>/scripts/pipeline.mjs <command>`**, the pipeline CLI. The
   skills run it from your session; inside the workflows the implementers and
-  the integrator run `claim`, the module reviewers run `integrate-task`, and
+  the integrator run `claim` and `check-scope`, the module reviewers run `integrate-task`, and
   the system reviewer runs `integrate-task` and `diagnostics`. After a
   stage your session runs `record`, which runs the module stage's
   diagnostics and writes the result and the report. Its only child
@@ -184,24 +178,10 @@ its own.
   tools under your permission settings; implementers and the integrator also
   run your project's build and tests.
 
-### Hooks it installs
+### Hooks and servers
 
-The hooks run `node "${CLAUDE_PLUGIN_ROOT}/scripts/scope-hook.mjs"` and act
-only on this plugin's own `module-implementer`, `integrator` and `patcher` agents. For
-every other session and agent they exit immediately and change nothing.
-
-- **`PreToolUse` on Edit, Write, MultiEdit and NotebookEdit**: reads the
-  agent's claim file in `.multiagent/pipeline/claims/` and denies a write
-  outside the files its task may change, or any write before the agent has
-  claimed its worktree.
-- **`PreToolUse` on Bash**: parses the command text and denies it when it
-  shows a write into the main checkout or another agent's worktree (a
-  redirection, a file-changing command, a mutating git command). It reads
-  the hook input and the worktree's `.git` file, and resolves paths; it runs
-  nothing.
-- **`PostToolUse` on Bash**: runs `git diff --name-only` and
-  `git ls-files --others` in the agent's worktree and tells the agent about
-  files it left outside its scope. It never blocks or changes the command.
+None. The plugin installs no hooks, no MCP server and no other background
+process, and it reads no token, API key or other credential.
 
 ### Files and branches it writes
 
